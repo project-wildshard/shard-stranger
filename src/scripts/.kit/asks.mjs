@@ -52,6 +52,9 @@ export function parseAsk(text) {
 export function targetExists(target, root = ROOT) {
   if (existsSync(resolve(root, ASKS, `${target}.md`))) return true
   if (existsSync(resolve(root, PLANS, `${target}.md`))) return true
+  // Meta PLANS-BY-PERSON PP8: or in a person's plans folder, docs/plans-<name>/.
+  const docs = resolve(root, 'docs')
+  if (existsSync(docs) && readdirSync(docs).some(d => /^plans-[a-z][a-z0-9]*$/.test(d) && existsSync(resolve(docs, d, `${target}.md`)))) return true
   const archive = resolve(root, 'project/archive')
   if (!existsSync(archive)) return false
   const name = target.toLowerCase()

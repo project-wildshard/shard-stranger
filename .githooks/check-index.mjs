@@ -84,7 +84,7 @@ if (files.some((path) => /^docs\/tasks\/asks\/[^/]+\.md$/.test(path)) && existsS
   if (spawnSync(process.execPath, [asksTool, 'check'], { stdio: 'inherit' }).status !== 0) process.exit(1);
 }
 
-// New plans (docs/plans/*.md, added in this commit) open with a State
+// New plans (docs/plans-<name>/*.md or, before a repo splits, docs/plans/*.md, added in this commit) open with a State
 // line that leads with a state: HARD. The States (meta's write-plan,
 // Jake 2026-11-07, "we go from draft to review to build"): draft,
 // ready for review, draft parked, in progress, held, done. The old
@@ -93,9 +93,17 @@ if (files.some((path) => /^docs\/tasks\/asks\/[^/]+\.md$/.test(path)) && existsS
 // Editing or archiving an existing plan never trips either.
 // Skill: .claude/skills/write-plan/.
 const STATE = /^(?:>[ \t]*)?(?:\*\*)?State:(?:\*\*)?[ \t]*`?(?:draft|ready for review|in progress|held|done)\b/im;
-const PLAN_NAME = /^docs\/plans\/[a-z][a-z0-9.]*-\d{4}-\d{2}-\d{2}-[a-z0-9-]+\.md$/;
-const added = git(['diff', '--cached', '--name-only', '-z', '--diff-filter=A']).split('\0')
-  .filter((path) => /^docs\/plans\/[^/]+\.md$/.test(path) && !path.endsWith('/README.md'));
+const PLAN_NAME = /^docs\/plans(?:-[a-z][a-z0-9]*)?\/(?:0review-)?(?:[a-z][a-z0-9.]*-\d{4}-\d{2}-\d{2}-[a-z0-9-]+|\d{4}-\d{2}-\d{2}-[a-z0-9]+-[a-z0-9-]+-PLAN)\.md$/;
+const addedAll = git(['diff', '--cached', '--name-only', '-z', '--diff-filter=A']).split('\0').filter(Boolean);
+const added = addedAll.filter((path) => /^docs\/plans(?:-[a-z][a-z0-9]*)?\/[^/]+\.md$/.test(path) && !path.endsWith('/README.md') && !path.endsWith('/STATE.md'));
+// Meta PLANS-BY-PERSON PP8 (Jake, grill 2026-11-29): every person has their own plans folder, docs/plans-<name>/.
+// Once a repo has one, a new file under the shared docs/plans/ is refused: it goes in the author's own folder.
+const split = git(['ls-files', '-z', '--', 'docs']).split('\0').some((path) => /^docs\/plans-[a-z][a-z0-9]*\//.test(path));
+const shared = split ? addedAll.filter((path) => path.startsWith('docs/plans/')) : [];
+if (process.env.ALLOW_SHARED_PLANS !== '1' && report('commit blocked: plans are split by person; docs/plans/ takes no new file', [
+  ...shared.map((path) => `${path}: write it in your own docs/plans-<you>/ (meta docs/flow/PEOPLE.md names your folder)`),
+  ...(shared.length ? ['Escape hatch, named in the commit body: ALLOW_SHARED_PLANS=1.'] : []),
+])) process.exit(1);
 const stateless = added.filter((path) => !STATE.test(git(['show', `:${path}`])));
 if (report('commit blocked: a new plan needs a State line that leads with its state', [
   ...stateless.map((path) => `${path}: add e.g. "> **State:** ready for review, 2026-11-07."`),

@@ -104,6 +104,17 @@ describe('commit-msg hook', () => {
     assert.notEqual(result.status, 0);
     assert.match(result.stderr, /commit blocked: Use a Conventional Commits subject/);
   });
+  // Meta ONBOARDING ON7: the hook reads the message, never the author, so a second person's agents pass with the
+  // trailer and are refused without it, as Jake's are.
+  test('a second person commits the same way: the trailer passes, its absence is refused', () => {
+    const { commit } = sandbox();
+    const zed = { GIT_AUTHOR_NAME: 'Zed Example', GIT_AUTHOR_EMAIL: 'zed@example.invalid', GIT_COMMITTER_NAME: 'Zed Example', GIT_COMMITTER_EMAIL: 'zed@example.invalid' };
+    const passed = commit({ 'a.txt': 'a\n' }, ok('feat: add a'), { env: zed });
+    assert.equal(passed.status, 0, passed.stderr);
+    const refused = commit({ 'b.txt': 'b\n' }, 'feat: add b\n\nZed asked for it.\n', { env: zed });
+    assert.notEqual(refused.status, 0);
+    assert.match(refused.stderr, /Assisted-by/);
+  });
   test('SKIP_ATTRIB=1 lets a human commit without a trailer', () => {
     const { commit } = sandbox();
     const result = commit({ 'a.txt': 'a\n' }, 'feat: add a\n\nBy hand; SKIP_ATTRIB=1 since no agent wrote any of it.', { env: { SKIP_ATTRIB: '1' } });
@@ -143,6 +154,21 @@ describe('escape hatches at push (check-push.mjs)', () => {
     const body = 'Pushed with SKIP_CHECK=1: the cleanup test reads two drifted\nlocal checkouts, not this change.';
     assert.equal(commit({ 'b.txt': 'b\n' }, ok('feat: add b', body)).status, 0);
     const named = push({ SKIP_CHECK: '1' });
+    assert.equal(named.status, 0, named.stderr);
+  });
+  test('a tag push names its hatch in the annotated tag, since its commits are already published', () => {
+    const { commit, git, root } = sandbox();
+    const first = commit({ 'a.txt': 'a\n' }, ok('feat: add a'));
+    assert.equal(first.status, 0, first.stderr);
+    const tag = (name, ...body) => {
+      git(['tag', '-a', name, 'HEAD', '-m', `repo ${name}`, ...body.flatMap((line) => ['-m', line])]);
+      return `refs/tags/${name} ${git(['rev-parse', `refs/tags/${name}`]).stdout.trim()} refs/tags/${name} ${'0'.repeat(40)}\n`;
+    };
+    const push = (input) => spawnSync('node', [join(root, '.githooks/check-push.mjs')], { cwd: root, encoding: 'utf8', input, env: { ...ENV, SKIP_PEERS: '1', ALLOW_NIGHTLY_FAILURES: 'abc1234' } });
+    const bare = push(tag('v1.0.0'));
+    assert.notEqual(bare.status, 0);
+    assert.match(bare.stderr, /no outgoing commit names its escape hatch\. ALLOW_NIGHTLY_FAILURES is set/u);
+    const named = push(tag('v1.0.1', 'Pushed with ALLOW_NIGHTLY_FAILURES=abc1234 (J381), the fix that names every failure.'));
     assert.equal(named.status, 0, named.stderr);
   });
 });

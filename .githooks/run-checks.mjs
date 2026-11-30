@@ -34,13 +34,13 @@ const HARD = Number(process.env.PRECOMMIT_HARD_S ?? 8);
 const LINTABLE = /\.(?:ts|tsx|js|mjs|cjs)$/;
 const FORMATTABLE = /\.(?:ts|tsx|js|mjs|cjs|json|jsonc)$/;
 
-// A push that only deletes plan/* branches (`git push --delete origin plan/<slug>`
-// after a landing, J240) or a shipped release/vX.Y.Z branch (release.sh
-// --merge-back, after main has the merge) sends no commit, so there is nothing
-// to check. Any other deleted ref, or any update pushed alongside, keeps the gate.
+// A push whose every ref line is a deletion (git's local sha is all zeros: `git push origin --delete <ref>`, a landed
+// plan/<slug> (J240), a shipped release/vX.Y.Z after release.sh --merge-back) sends no commit, so there is nothing to
+// check; gating it ran `pnpm check` on other lanes' dirty files (meta WP19, J538). Any line that sends a commit, even
+// one pushed alongside a deletion, keeps the gate exactly as before.
 if (lane === 'push') {
   const lines = (process.env.WS_PUSH_REFS ?? '').split('\n').map((line) => line.trim().split(/\s+/u)).filter((row) => row[0] !== '');
-  if (lines.length > 0 && lines.every(([, local = '', remote = '']) => /^0+$/u.test(local) && /^refs\/heads\/(?:plan\/[a-z0-9][a-z0-9._-]*|release\/v\d+\.\d+\.\d+)$/u.test(remote))) {
+  if (lines.length > 0 && lines.every(([, local = '', remote = '']) => /^0+$/u.test(local) && remote !== '')) {
     console.error(`  - delete-only push of ${lines.map(([, , remote]) => remote).join(', ')}: no commit leaves this machine; push lane skipped`);
     process.exit(0);
   }
@@ -57,7 +57,7 @@ if (lane === 'push') {
 // another lane's edits, not the pin CI uses. Commit warns, push refuses.
 // It runs before SKIP_CHECK: a lane that links on purpose writes a receipt.
 if (!guardPinnedLinks(root, lane)) process.exit(1);
-// FAST-RELEASE FR2 (meta docs/plans/FAST-RELEASE-PLAN.md): a release-only push (a tag on a commit origin has, a
+// FAST-RELEASE FR2 (meta FAST-RELEASE-PLAN): a release-only push (a tag on a commit origin has, a
 // stamp-only release branch over origin/main, a stamp-only merge-back, a release branch delete) sends no new code, so
 // the push lane has nothing to gate; SDK 0.4.32 spent about 6 min on each. A repo opts in with its own
 // scripts/release-reuse.mjs, src/scripts/release-reuse.mjs in a lean repo (sharddev's names the manifests its release

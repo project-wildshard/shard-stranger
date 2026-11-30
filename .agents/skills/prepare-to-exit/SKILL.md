@@ -75,7 +75,7 @@ in order; don't paraphrase or shortcut.
    what he must choose, `dropped (<date>): <his words>`, or
    `folded into <X>`. A `done` ask whose push isn't on `origin/main`
    goes back to step 3. Ask files never move or get deleted.
-   Every plan you moved (`docs/plans/*.md`)
+   Every plan you moved (`docs/plans-<you>/*.md`)
    has its rows ticked and its `State:` line rewritten, not appended,
    to the current truth. A plan that finished moves to
    `project/archive/` in the same commit, links fixed; a plan with an

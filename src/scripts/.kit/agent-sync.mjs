@@ -12,7 +12,8 @@
 //   .agents/hooks.json        kit-owned hook spec: [{ event, tools?, script,
 //                             args?, status?, timeout? }]; tools is "shell"
 //                             (Claude and Codex Bash) or "edit" (Claude
-//                             Edit|Write|MultiEdit, Codex apply_patch)
+//                             Edit|Write|MultiEdit|NotebookEdit, Codex
+//                             apply_patch)
 //   .agents/hooks.local.json  optional, the repo's own hooks, same shape
 //   .agents/hooks/            the scripts both tools run (lib/payload.mjs
 //                             reads either tool's stdin)
@@ -50,7 +51,8 @@ export const CLAUDE_SKILLS = '.claude/skills';
 /** What a spec's `tools` becomes in each tool's matcher (recorded payloads: .agents/hooks/test/fixtures/). */
 export const MATCHERS = {
   shell: { claude: 'Bash', codex: 'Bash' },
-  edit: { claude: 'Edit|Write|MultiEdit', codex: 'apply_patch' },
+  // NotebookEdit too (meta QA 11-25 rows 106 and 108): an edit guard must see every Claude tool that writes a file.
+  edit: { claude: 'Edit|Write|MultiEdit|NotebookEdit', codex: 'apply_patch' },
 };
 const TOOL_EVENTS = new Set(['PreToolUse', 'PostToolUse']);
 const RUNNERS = { '.sh': 'bash', '.mjs': 'node', '.js': 'node', '.py': 'python3' };

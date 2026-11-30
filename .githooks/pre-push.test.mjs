@@ -67,7 +67,7 @@ describe('pre-push hook', () => {
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stderr, /1 outgoing commit\(s\)/);
   });
-  test('a push that only deletes plan/* or release/vX.Y.Z branches skips the gate; anything else keeps it (J240)', () => {
+  test('a push whose every line is a deletion skips the gate; any line that sends a commit keeps it (J240, J538)', () => {
     const box = withRemote();
     box.commit({ 'a.txt': 'a\n' }, MSG);
     assert.equal(box.push().status, 0);
@@ -85,12 +85,19 @@ describe('pre-push hook', () => {
     const shipped = box.git(['push', '-q', 'origin', '--delete', 'release/v0.1.1']);
     assert.equal(shipped.status, 0, shipped.stderr);
     assert.match(shipped.stderr, /delete-only push of refs\/heads\/release\/v0\.1\.1: no commit leaves this machine/);
-    assert.notEqual(box.git(['push', '-q', 'origin', '--delete', 'feature']).status, 0, 'a non-plan deletion keeps the gate');
+    // Any branch: deleting it sends no commit, so a dirty checkout's failing check never refuses it (meta WP19).
+    assert.equal(box.git(['push', '-q', 'origin', 'main:refs/heads/trailer']).status, 0);
+    const other = box.git(['push', '-q', 'origin', '--delete', 'feature', 'trailer']);
+    assert.equal(other.status, 0, other.stderr);
+    assert.match(other.stderr, /delete-only push of refs\/heads\/feature, refs\/heads\/trailer: no commit leaves this machine/);
+    assert.doesNotMatch(other.stderr, /push lane: pnpm check/);
     // The gate runs on the pushed commit (a clean copy, M1), so the failing check must be committed.
+    assert.equal(box.git(['push', '-q', 'origin', 'main:refs/heads/feature']).status, 0);
     box.commit({ 'b.txt': 'b\n', 'package.json': JSON.stringify({ scripts: { check: 'exit 1' } }) }, MSG);
     const mixed = box.git(['push', '-q', 'origin', 'main', ':refs/heads/feature']);
     assert.notEqual(mixed.status, 0, 'a deletion pushed alongside an update keeps the gate');
     assert.doesNotMatch(mixed.stderr, /delete-only push/);
+    assert.match(mixed.stderr, /push lane: pnpm check/);
   });
   test('the push gate checks the pushed commit in a clean copy, never other lanes\' files in the checkout (M1)', () => {
     const box = withRemote();

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {chmodSync, mkdirSync, mkdtempSync, writeFileSync} from 'node:fs';
+import {chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync} from 'node:fs';
 import {dirname, join} from 'node:path';
 import {test} from 'node:test';
 import {fileURLToPath} from 'node:url';
@@ -10,6 +10,7 @@ const hook = fileURLToPath(new URL('run-checks.mjs', import.meta.url));
 const scratch = fileURLToPath(new URL('../tmp/', import.meta.url));
 const good = 'export const item = 1;\n';
 const bad = 'export const item = 1;\nitem.invalid(); // broken\n';
+const {packageManager} = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 
 function fixture() {
   mkdirSync(scratch, {recursive: true});
@@ -28,7 +29,10 @@ function fixture() {
   assert.equal(git('config', 'user.email', 'test@example.com').status, 0);
   const files = {
     '.gitignore': 'node_modules/\ntmp/\n',
-    'package.json': JSON.stringify({scripts: {
+    // Pin packageManager like the real repo: corepack's pnpm shim walks up to the nearest
+    // package.json that has the field, and the gate copy under tmp/push-gate/ would otherwise
+    // reach the root package.json this test breaks on purpose.
+    'package.json': JSON.stringify({packageManager, scripts: {
       lint: 'node checks.mjs lint',
       'format:check': 'node checks.mjs format',
       typecheck: 'node checks.mjs typecheck',
