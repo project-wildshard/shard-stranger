@@ -9,10 +9,15 @@
 //   4. Journal: 30+ changed lines need a project/journal/*.md entry
 //      staged (D25; SKIP_JOURNAL=1).
 //   5. Staged ask files pass src/scripts/.kit/asks.mjs check.
+//   5b. A new decision in a saga's decisions/ names who made it, someone
+//      meta's PEOPLE.md lets decide in this repo (decider.mjs; meta ONBOARDING
+//      ON10; ALLOW_DECIDER=1).
 //   6. Touching .githooks/, .agents/hooks/ (or the old .claude/hooks/) or
 //      src/scripts/.kit/ runs the hook suite, the agent hook tests with it.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync } from 'node:fs';
+import { dirname } from 'node:path';
+import { DECISIONS_FILE, deciderProblems, readPeople, repoName } from './decider.mjs';
 import { blobSizes, checkBlob, git, peers, planWorktreeSlug, printPeers, rebaseHeadName, report } from './lib.mjs';
 
 // 0. Main only (D27), relaxed by J221/J240 (DEV-SPEED DS6): the canonical
@@ -111,6 +116,32 @@ if (report('commit blocked: a new plan needs a State line that leads with its st
 ])) process.exit(1);
 for (const path of added.filter((path) => !PLAN_NAME.test(path))) {
   console.error(`  ~ new plan ${path}: name it <model>-<YYYY-MM-DD>-<slug>.md (e.g. opus-2026-11-04-queue-view.md)`);
+}
+
+// Meta ONBOARDING ON10 (with ON6): a new decision in this repo's sagas names who made it, someone meta's PEOPLE.md
+// lets decide here (.githooks/decider.mjs). Each decisions/ folder is one saga's ledger; a folder new at this commit
+// compares against every ledger at HEAD, so a moved saga's rows are not new. Escape hatch: ALLOW_DECIDER=1.
+if (process.env.ALLOW_DECIDER !== '1' && files.some((path) => DECISIONS_FILE.test(path))) {
+  const canonical = dirname(git(['rev-parse', '--path-format=absolute', '--git-common-dir']).trim());
+  const people = readPeople(canonical);
+  if (people !== null) {
+    const ledgers = (rev) => {
+      const out = new Map();
+      const list = rev ? git(['ls-tree', '-r', '--name-only', '-z', rev, '--', 'docs']) : git(['ls-files', '-z', '--', 'docs']);
+      for (const path of list.split('\0').filter((one) => DECISIONS_FILE.test(one))) {
+        const shown = spawnSync('git', ['show', `${rev ?? ''}:${path}`], { encoding: 'utf8', maxBuffer: 1 << 26 });
+        if (shown.status === 0) out.set(dirname(path), [...(out.get(dirname(path)) ?? []), shown.stdout]);
+      }
+      return out;
+    };
+    const head = spawnSync('git', ['rev-parse', '--verify', '--quiet', 'HEAD'], { encoding: 'utf8' }).status === 0;
+    const before = head ? ledgers('HEAD') : new Map();
+    const refused = [...ledgers()].flatMap(([folder, now]) => deciderProblems(people, repoName(canonical), before.get(folder) ?? [...before.values()].flat(), now).map((line) => `${folder}: ${line}`));
+    if (report('commit blocked: a new decision names someone who may not decide here (meta ONBOARDING ON10)', [
+      ...refused,
+      ...(refused.length ? ['Write `(<Name>, <date>)` after its bold title; escape hatch, named in the commit body: ALLOW_DECIDER=1.'] : []),
+    ])) process.exit(1);
+  }
 }
 
 // Journal (D25): only a commit of JOURNAL_MIN_LINES or more changed
