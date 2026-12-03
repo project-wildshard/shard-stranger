@@ -186,6 +186,19 @@ export function syncMain(cwd, remote = 'origin') {
   return `main ${head.slice(0, 8)} -> ${target.slice(0, 8)} (${how}); other lanes' files untouched`;
 }
 
+/** A dropped transport, not a refusal: GitHub closes an SSH push that sat idle through a long pre-push. */
+const DROPPED = /Connection to \S+ closed by remote host|the remote end hung up unexpectedly|Broken pipe|Connection reset by peer/u;
+
+/**
+ * Where to push again after a dropped SSH connection: the same GitHub repo over HTTPS (gh's credentials), which
+ * keeps an idle connection open; any other remote is tried again as it is.
+ * @param {string} url the remote's push URL
+ */
+export function retryUrl(url) {
+  const ssh = /^(?:ssh:\/\/)?git@github\.com[:/](.+?)(?:\.git)?\/?$/u.exec(url);
+  return ssh ? `https://github.com/${ssh[1]}.git` : url;
+}
+
 /** Push main. A push race retries; a refused pre-push stops. @param {string} cwd @param {string} [remote] */
 export function pushMain(cwd, remote = 'origin') {
   // What this push sends: every commit local main has over origin/main. In a shared checkout that can include another
@@ -194,16 +207,28 @@ export function pushMain(cwd, remote = 'origin') {
   const outgoing = run(cwd, ['log', '--format=%h %s', `refs/remotes/${remote}/main..${sent}`]).stdout.trim().split('\n').filter(Boolean);
   // The pre-push's whole output (the gate) goes to a log in the git dir: its RED lines are the cause on a refusal.
   const log = resolve(cwd, git(cwd, ['rev-parse', '--git-path', `main-push-${process.pid}.log`]));
-  const fd = openSync(log, 'w');
-  let pushed;
-  try {
-    const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')));
-    pushed = spawnSync('git', ['push', remote, `${sent}:refs/heads/main`], { cwd, env, encoding: 'utf8', maxBuffer: 64 << 20, stdio: ['ignore', fd, fd] });
-  } finally {
-    closeSync(fd);
-  }
+  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')));
+  /** @param {string} target @param {'w' | 'a'} mode */
+  const attempt = (target, mode) => {
+    const fd = openSync(log, mode);
+    try {
+      return spawnSync('git', ['push', target, `${sent}:refs/heads/main`], { cwd, env, encoding: 'utf8', maxBuffer: 64 << 20, stdio: ['ignore', fd, fd] });
+    } finally {
+      closeSync(fd);
+    }
+  };
+  let pushed = attempt(remote, 'w');
   // The gate's lint and type errors go to stdout, its summary to stderr: both are in the log.
-  const text = readFileSync(log, 'utf8');
+  let text = readFileSync(log, 'utf8');
+  if (pushed.status !== 0 && DROPPED.test(text)) {
+    // A green gate then a dropped SSH connection (meta PLAN-FORMAT PFV6, 12-03: repo-kit, api-server and sharddev
+    // each lost a push this way after an 8-minute pre-push). Push the same sha once more over HTTPS.
+    const again = retryUrl(git(cwd, ['remote', 'get-url', '--push', remote]));
+    appendFileSync(log, `\nmain-push: the connection dropped; pushing ${sent.slice(0, 10)} again to ${again}\n`);
+    pushed = attempt(again, 'a');
+    text = readFileSync(log, 'utf8');
+    if (pushed.status === 0) run(cwd, ['update-ref', `refs/remotes/${remote}/main`, sent]);
+  }
   if (pushed.status === 0) {
     rmSync(log, { force: true });
     const head = sent.slice(0, 10);

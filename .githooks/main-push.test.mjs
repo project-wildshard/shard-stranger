@@ -8,7 +8,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync }
 import { join } from 'node:path';
 import { after, beforeEach, test as nodeTest } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { commitRefusal, laneRefusal, parseArgs } from '../src/scripts/.kit/main-push.mjs';
+import { commitRefusal, laneRefusal, parseArgs, retryUrl } from '../src/scripts/.kit/main-push.mjs';
 
 const SCRIPT = fileURLToPath(new URL('../src/scripts/.kit/main-push.mjs', import.meta.url));
 const repoDir = fileURLToPath(new URL('..', import.meta.url));
@@ -189,6 +189,23 @@ test('a push race retries; a refusing pre-push stops without retrying', () => {
   assert.equal(refused.status, 1);
   assert.doesNotMatch(refused.stdout, /try \d/u);
   assert.match(refused.stderr, /main-push STOP git push refused by the pre-push: .*push blocked: parity/u);
+});
+
+test('a dropped connection pushes the same sha once more; a GitHub SSH remote goes again over HTTPS', () => {
+  // The first push drops as GitHub drops an SSH push idle through a long gate; the second goes through.
+  write(a, '.hooks/pre-push', `#!/bin/sh\nif [ ! -e "${work}/dropped" ]; then touch "${work}/dropped"; echo "Connection to github.com closed by remote host." >&2; exit 1; fi\nexit 0\n`);
+  chmodSync(join(a, '.hooks/pre-push'), 0o755);
+  write(a, 'plan.md', 'A ticks\n');
+  const out = push(a, '-m', 'docs: A', 'plan.md');
+  assert.equal(out.status, 0, out.stderr);
+  assert.doesNotMatch(out.stdout, /try \d/u);
+  assert.equal(remoteFile('plan.md'), 'A ticks');
+  assert.equal(git(a, 'rev-parse', 'origin/main'), git(a, 'rev-parse', 'HEAD'));
+
+  assert.equal(retryUrl('git@github.com:project-wildshard/sharddev.git'), 'https://github.com/project-wildshard/sharddev.git');
+  assert.equal(retryUrl('ssh://git@github.com/project-wildshard/engine'), 'https://github.com/project-wildshard/engine.git');
+  assert.equal(retryUrl('https://github.com/project-wildshard/engine.git'), 'https://github.com/project-wildshard/engine.git');
+  assert.equal(retryUrl('/tmp/remote.git'), '/tmp/remote.git');
 });
 
 test('refuses a directory, a missing message, and a checkout mid-rebase; a refused commit unstages what it added', () => {
