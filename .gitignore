@@ -19,3 +19,6 @@ tmp/
 
 # The stranger is built by check into out/<slug> (publish.yml reads build:shards).
 out/
+
+# A stale untracked build folder from 2026-11-25, kept on disk (meta PLAN-FORMAT D9).
+/public/
