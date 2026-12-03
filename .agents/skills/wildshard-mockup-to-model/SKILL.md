@@ -38,7 +38,7 @@ Read `GUIDE.md#2-the-shard-source` before your first edit: it says what ships in
      nothing names it. A creature's GLB is named in `data/skins.json` and its skin file together with measured sizes:
      replacing one needs the Wildshard team today. If nothing names a model of its kind yet, ask the Wildshard team
      how it is loaded; the guide does not say yet.
-   - **An old `--template blender` repo** (retired, J341; still checks and uploads): the GLB goes in `blobs/glb/` as
+   - **An old `--template blender` repo** (retired; still checks and uploads): the GLB goes in `blobs/glb/` as
      `<sha256>.glb`, and every `sections/` row that names it changes to match; `wildshard check .` settles the sizes
      (`GUIDE.md#2-the-shard-source`).
    Done when `git status` shows the new file and the changed rows or imports.

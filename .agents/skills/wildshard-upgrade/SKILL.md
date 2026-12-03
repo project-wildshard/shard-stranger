@@ -35,6 +35,29 @@ Pick the branch:
    fixes together. Done when `git status` is clean. Before the next upload, follow the `wildshard-goldens` skill:
    a new sdk can change how the shard looks.
 
+## Converting an old author lint config
+
+An `.oxlintrc.author.json` that lists `jsPlugins` (`.../@wildshard/sdk/lint/engine-plugin.mjs`) and a long `rules`
+block is the old shape: it still loads, but a rule fix in the sdk never reaches it. The sdk's base,
+`@wildshard/sdk/lint/author.json`, holds every author rule and needs no `@wildshard/engine` installed.
+
+1. **Replace the file** with the extend, keeping only the repo's own `ignorePatterns` (oxlint does not inherit
+   them through `extends`):
+
+   ```jsonc
+   {
+     "extends": ["./node_modules/@wildshard/sdk/lint/author.json"],
+     "ignorePatterns": ["**/*.generated.*", "node_modules/", "out/", "dist/", "public/", "src/static/", "docs/"],
+     "overrides": []
+   }
+   ```
+
+   Keep the overrides block empty: no shard turns an author rule off. A rule the old file switched off (`"off"`, or
+   a `closedShards` list) is back on. Done when the file is under 20 lines and names no `jsPlugins`.
+2. **Lint:** `pnpm lint` (or `pnpm exec wildshard check .`). Done when it passes, with each refusal fixed in the
+   shard's source, never by an override.
+3. **Commit** the config and the fixes together, the commit body naming each rule turned back on and what it fixed.
+
 ## Rules
 
 - Move the pins together, never one alone: the sdk is built and tested against the others it names. `upgrade` does.
