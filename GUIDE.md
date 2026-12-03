@@ -1668,7 +1668,9 @@ rule denies engine, sdk paths outside its exports, another shard's source and a 
 
 A hand-written graph: a `*.graph.json` or `*.post.json` import, or an object with `version`, `kind` and `nodes`. Write
 the graph in TSL with `graph()` from `@wildshard/sdk/materials` (`new GraphMaterial(graph({ model, surface, lighting
-}))`); the sdk compiles it to the same graph IR (SHARD-SOURCE AP39).
+}))`); the sdk compiles it to the same graph IR (SHARD-SOURCE AP39). A post pass that keeps the scene's alpha is
+`graph({ post: { colour, alpha: sceneColour.a } })`; a mesh colour the bake binds at runtime is
+`namedMeshMap('colourOrVertex')`; a material's blend, fog or colour output is `graph({ effectState })`.
 
 #### lint-engine-internal
 
@@ -1930,7 +1932,9 @@ SessionStart hook, and prints each file it wrote. It touches nothing
 else: your shard source, `package.json`, README and every other file
 stay as they are. It adds the `.agents/skills/` links, `AGENTS.md` and
 `CLAUDE.md` only if one is missing, and leaves an `AGENTS.md` or
-`CLAUDE.md` you changed (`left AGENTS.md: you changed it`). Keep your
+`CLAUDE.md` you changed (`left AGENTS.md: you changed it`). A repo on
+repo-kit's agent-sync (`.agents/hooks.json`) keeps `AGENTS.md` alone, so
+there `update` writes no `CLAUDE.md`. Keep your
 own notes for agents in `AGENTS.md`, never in this guide or a skill:
 `update` rewrites those.
 
