@@ -40,8 +40,12 @@ export { compareVersions, nextVersion } from './publish-version.mjs';
 
 /**
  * The gate's verdict: what refuses, and what only warns. `ci` is the exact
- * SHA's `ci` push runs, newest first; `ring2` the newest finished run of each
- * ring-2 workflow on main.
+ * SHA's `ci` push runs, newest first; `ring2` each ring-2 workflow's run on main
+ * at this SHA (or main's tip), else its newest finished one, with `dispatchable`
+ * when its file takes workflow_dispatch. A red at an older SHA that can be
+ * dispatched is `rerun` at the head and waited on: Sky Reach's publish refused
+ * on ring-2-prepare's scheduled red at f3f81a2d9b, two fixes before its head
+ * (meta WASM-HOST H13, 2026-12-06).
  */
 export function gateVerdict({ ref, sha, mainSha, ci, ring2, rehearse, moved, appearing = false }) {
   const problems = [];
@@ -64,12 +68,21 @@ export function gateVerdict({ ref, sha, mainSha, ci, ring2, rehearse, moved, app
   else if (!run) problems.push(`no ci push run for ${sha.slice(0, 10)}: main must be green before it ships`);
   else if (run.status !== 'completed') wait.push(`ci for ${sha.slice(0, 10)} is still ${run.status} (${run.html_url})`);
   else if (run.conclusion !== 'success') problems.push(`main is red: ci ${run.conclusion} for ${sha.slice(0, 10)} (${run.html_url})`);
+  const rerun = [];
   for (const row of ring2) {
-    if (row.conclusion !== 'success') problems.push(`main is red: ${row.name} ${row.conclusion} at ${row.head_sha.slice(0, 10)} (${row.html_url})`);
+    const at = String(row.head_sha ?? '');
+    const current = at === sha || at === mainSha;
+    if (current && row.status !== undefined && row.status !== 'completed') wait.push(`${row.name} is still ${row.status} at ${at.slice(0, 10)} (${row.html_url})`);
+    else if (row.conclusion === 'success') continue;
+    else if (!current && row.dispatchable === true) {
+      rerun.push(row);
+      wait.push(`${row.name} was ${row.conclusion} at ${at.slice(0, 10)}, not this commit: rerunning it at ${sha.slice(0, 10)}`);
+    } else problems.push(`main is red: ${row.name} ${row.conclusion} at ${at.slice(0, 10)} (${row.html_url})`);
   }
   const relaxed = rehearse && ref !== 'refs/heads/main';
   if (relaxed) return { refuse: [], warn: [...problems, ...wait], wait: [] };
-  return { refuse: problems, warn: [], wait: problems.length ? [] : wait };
+  const verdict = { refuse: problems, warn: [], wait: problems.length ? [] : wait };
+  return rerun.length && !problems.length ? { ...verdict, rerun } : verdict;
 }
 
 /** The files publish's record jobs (publish.yml, publish-cook.yml) commit to main, and nothing a build reads. */
@@ -252,6 +265,32 @@ export function uploadLines(log) {
   };
 }
 
+async function postJson(url, token, body) {
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: { accept: 'application/vnd.github+json', 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) throw new Refusal(`${url}: HTTP ${response.status}`);
+}
+
+/** Whether a workflow file takes workflow_dispatch; false when this checkout does not hold it. */
+export function dispatchable(path, read = (file) => readFileSync(file, 'utf8')) {
+  try {
+    return /^\s*workflow_dispatch:/mu.test(read(path));
+  } catch {
+    return false;
+  }
+}
+
+/** The ring-2 run the gate judges among a workflow's main runs (newest first): one at `sha` or main's tip, in flight
+ * or finished, else the newest finished one; cancelled and skipped runs never count. */
+export function ring2Run(runs, sha, mainSha) {
+  const counts = (run) => run.conclusion !== 'cancelled' && run.conclusion !== 'skipped';
+  return runs.find((run) => counts(run) && (run.head_sha === sha || run.head_sha === mainSha))
+    ?? runs.find((run) => run.status === 'completed' && counts(run));
+}
+
 async function getJson(url, token) {
   const response = await fetch(url, {
     headers: { accept: 'application/vnd.github+json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
@@ -275,6 +314,7 @@ async function gate() {
   if (!repo || !sha || !ref) throw new Refusal('gate needs GITHUB_REPOSITORY, GITHUB_SHA and GITHUB_REF');
   const base = `${GITHUB}/repos/${repo}`;
   let moved;
+  const rerun = new Set();
   const judge = async (appearing) => {
     const [main, runs, workflows] = await Promise.all([
       getJson(`${base}/commits/main`, token),
@@ -285,12 +325,19 @@ async function gate() {
     if (main.sha !== sha && moved?.tip !== main.sha) moved = { tip: main.sha, ...bookkeepingOnly(await getJson(`${base}/compare/${sha}...${main.sha}`, token)) };
     const ring2 = [];
     for (const flow of workflows.workflows.filter((row) => /\/ring-2-[^/]+\.ya?ml$/u.test(row.path))) {
-      const latest = await getJson(`${base}/actions/workflows/${flow.id}/runs?branch=main&status=completed&per_page=10`, token);
-      const row = latest.workflow_runs.find((run) => run.conclusion !== 'cancelled' && run.conclusion !== 'skipped');
-      if (row) ring2.push({ ...row, name: flow.name });
+      const latest = await getJson(`${base}/actions/workflows/${flow.id}/runs?branch=main&per_page=10`, token);
+      const row = ring2Run(latest.workflow_runs, sha, main.sha);
+      if (row) ring2.push({ ...row, name: flow.name, id: flow.id, dispatchable: dispatchable(flow.path) });
     }
     const judged = gateVerdict({ ref, sha, mainSha: main.sha, ci: runs.workflow_runs, ring2, rehearse: process.env.PUBLISH_REHEARSE === 'true',
       moved: main.sha === sha ? undefined : moved, appearing });
+    // A stale ring-2 red is rerun once at main's head; later looks wait on that run (the build job holds actions: write).
+    for (const row of judged.rerun ?? []) {
+      if (rerun.has(row.id)) continue;
+      rerun.add(row.id);
+      await postJson(`${base}/actions/workflows/${row.id}/dispatches`, token, { ref: 'main' });
+      console.log(`gate: dispatched ${row.name} on main: its last run was ${row.conclusion} at ${String(row.head_sha).slice(0, 10)}`);
+    }
     return { ...judged, ring2: ring2.length, mainSha: main.sha };
   };
   // FR-A3: wait on this SHA's queued or running ci instead of asking for a second dispatch; row 64: through the repo's

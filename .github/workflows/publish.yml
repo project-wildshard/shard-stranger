@@ -64,6 +64,10 @@ jobs:
     # FR-A3, QA 11-26 row 64: the gate waits through the repo's ci budget (its ci.yml, plus 10 minutes of queue, at most
     # 100: publish-shard.mjs GATE_MAX_MINUTES) for this commit's ci, then the slowest green build (open plots) is 43.
     timeout-minutes: 150
+    # The gate reruns a ring-2 workflow whose only red is at an older commit (gateVerdict in publish-shard.mjs).
+    permissions:
+      contents: read
+      actions: write
     env:
       APP_CLIENT_ID: ${{ secrets.APP_CLIENT_ID }}
       CANDIDATE_ENGINE: ${{ inputs.engine }}

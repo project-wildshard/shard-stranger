@@ -88,6 +88,26 @@ export function takenProblem(slug, version, taken, same) {
   return verdict === false ? line : { warn: `${line}, unless this source builds the same bytes (its commit ${row.commit ?? 'unknown'} is not readable here)` };
 }
 
+/** A refusal line when the source won't upload as `version`: upload refuses unless package.json's version and
+ * shard.json's shardVersion both name the version it sends (sharddev packages/upload shard-version.ts). The cutover's
+ * `auto` publishes built for twenty minutes, then refused there (meta WASM-HOST H13, 2026-12-06). `authored` is
+ * src/shard.json's shardVersion, undefined when the repo has none. */
+export function sourceProblem(version, own, authored) {
+  const named = [own === version ? '' : `package.json version ${own ?? '(none)'}`, authored === undefined || authored === version ? '' : `src/shard.json shardVersion ${authored}`].filter(Boolean);
+  if (named.length === 0) return undefined;
+  return `upload sends ${version} but ${named.join(' and ')} ${named.length === 1 ? 'differs' : 'differ'}: set both to ${version}, push, and publish with version=repo`;
+}
+
+/** src/shard.json's shardVersion, or undefined. */
+function authoredVersion() {
+  try {
+    const value = JSON.parse(readFileSync('src/shard.json', 'utf8'))?.shardVersion;
+    return typeof value === 'string' ? value : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** Paths a shard file's bytes don't depend on. */
 const NOT_BYTES = ['test', 'docs', 'project', '.github', 'published.json', '*.md'].map((path) => `:(exclude)${path}`);
 
@@ -131,7 +151,7 @@ export async function takenVersions(slug, read = getJson) {
 }
 
 /** The publish's version, or a Refusal naming the next free one. */
-export async function chooseVersion(slug, wanted, { rehearse = false, read = getJson, same = sameSource, own } = {}) {
+export async function chooseVersion(slug, wanted, { rehearse = false, read = getJson, same = sameSource, own, authored = authoredVersion() } = {}) {
   const catalogue = await read(`${API}/api/catalogue`);
   const row = catalogue.shards?.find((shard) => shard.slug === slug);
   const version = own ?? JSON.parse(readFileSync('package.json', 'utf8')).version;
@@ -140,6 +160,9 @@ export async function chooseVersion(slug, wanted, { rehearse = false, read = get
   const problem = takenProblem(slug, chosen, taken, same);
   if (typeof problem === 'string' && !rehearse) throw new Refusal(problem);
   if (problem) console.log(`::warning::${typeof problem === 'string' ? problem : problem.warn}`);
+  const mismatch = sourceProblem(chosen, version, authored);
+  if (mismatch && !rehearse) throw new Refusal(mismatch);
+  if (mismatch) console.log(`::warning::${mismatch}`);
   return chosen;
 }
 
