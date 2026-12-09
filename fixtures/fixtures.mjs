@@ -1,8 +1,9 @@
 // ONE-FORMAT AC5/AC6: the stranger's creature fixtures. Each is written into a copy of the plain hand-written seed
-// (sections JSON plus ABI-1 decision guests compiled by sharddev's own compiler), checked by the ordinary
-// `wildshard check`, then run on the engine's server sim for 60 s against its behaviour.
+// (sections JSON plus ABI v2 decision modules, compiled by sharddev's own compiler from `behaviour/*.as` against the
+// shard's own catalogues; HOST-AUDIT HA26), checked by the ordinary `wildshard check`, then run on the engine's server
+// sim for 60 s against its behaviour.
 //
-//   node --import <engine>/scripts/sim-node-loader.mjs fixtures.mjs <sharddev> <engine> <fixture>
+//   node --import <engine>/src/scripts/sim-node-loader.mjs fixtures.mjs <sharddev> <engine> <fixture>
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -16,9 +17,16 @@ const SLUG = process.env.STRANGER_SLUG ?? 'proof-stranger';
 const root = import.meta.dirname, scratch = resolve(root, 'tmp');
 const at = (base, file) => import(pathToFileURL(resolve(base, file)).href);
 const { writeHandwrittenSource } = await at(sdk, 'packages/sdk/src/sharddev/handwritten.ts');
-const { compileScript } = await at(sdk, 'packages/sdk/src/sharddev/bake/compileScript.ts');
+const { compileDecisionScripts } = await at(sdk, 'packages/sdk/src/sharddev/buildDecisionScripts.ts');
+const { settleHandwritten } = await at(sdk, 'packages/sdk/src/sharddev/handwritten.ts');
+const { decisionStrikeRows } = await at(sdk, 'packages/sdk/src/sharddev/projectDecisions.ts');
 const { validateOutputProduct } = await at(sdk, 'packages/sdk/src/sharddev/outputProduct.ts');
-const { scriptV1Layout, SCRIPT_V1_COMMANDS: DO, SCRIPT_V1_EVENTS: ON, SCRIPT_V1_READS: READ } = await at(engine, 'node_modules/@wildshard/format/src/format/scriptAbiV1.ts');
+const formatAt = file => at(engine, `node_modules/@wildshard/format/src/format/${file}`);
+const { buildDecisionRegistries } = await formatAt('decisionBindings.ts');
+const { parseActorMoves } = await formatAt('actorMoves.ts');
+const { readCreatureStrikes } = await formatAt('creatures.ts');
+const { parseWorldTargets } = await formatAt('worldTargets.ts');
+const { nativeRuntimeActorIds } = await formatAt('nativeRuntimePlan.ts');
 const { createShardfileSim, createNativeTargetQueries } = await at(engine, 'src/server/game/plugin/simulation.ts');
 const { prepareGlbCost, parseGlbData } = await at(engine, 'node_modules/@wildshard/format/src/format/glbCost.ts');
 const { loadRapier } = await at(engine, 'src/shared/engine/physics/rapier.ts');
@@ -26,23 +34,6 @@ const { actRoutes } = await at(engine, 'src/shared/engine/sim/actRoutes.ts');
 const { Vector3 } = await at(engine, 'node_modules/three/build/three.module.js');
 
 await prepareGlbCost();
-const IO = 16384;
-/** An ABI-1 guest: `body` runs on every decision call, with the decision harness's helpers. */
-function guest(body, states = 1) {
-  const io = scriptV1Layout(states, 0), scratchAt = IO + 4096;
-  return `@external("env","ws_read") declare function read(op:i32,a:f64,b:f64):f64;
-function self():i32{return i32(load<f64>(${IO + 24}));}
-function events():i32{return i32(load<f64>(${IO + 32}));}
-function ev(i:i32,slot:i32):f64{return load<f64>(${IO + io.inbox * 8}+usize(i*48+slot*8));}
-function state(i:i32):f64{return load<f64>(${IO + io.state * 8}+usize(i*8));}
-function setState(i:i32,value:f64):void{store<f64>(${IO + io.state * 8}+usize(i*8),value);}
-function emit(op:i32,target:f64,a:f64,b:f64,c:f64):void{const n=i32(load<f64>(${scratchAt}));const at=${IO + io.outbox * 8}+usize(n*40);
-store<f64>(at,f64(op));store<f64>(at+8,target);store<f64>(at+16,a);store<f64>(at+24,b);store<f64>(at+32,c);store<f64>(${scratchAt},f64(n+1));}
-export function ws_abi():i32{return 1;} export function ws_init(lo:i32,hi:i32):void{} export function ws_io():i32{return ${IO};}
-export function ws_handle():i32{store<f64>(${scratchAt},0);${body}
-return i32(load<f64>(${scratchAt}));}`;
-}
-
 /** The player's sword: an item row in the kit's melee family (the same shape Mirror Salt ships). */
 const SWING = (id, damage) => ({ cooldown: 0.08, damage, effect: null, id, range: 2.2, tags: ['actor.player', 'weapon.stranger-sword', 'dmg.melee'], width: 1.2 });
 const SWORD = { charge: 0.45, context: 'weapon.melee', family: 'kit.melee', heavy: SWING('stranger-sword.heavy', 56), hook: null, id: 'weapon.stranger-sword',
@@ -63,12 +54,6 @@ const LEVER = { charge: 1, context: 'stranger.lever', family: 'kit.lever', heavy
   slot: 'declared.weapon.stranger-lever', ui: { blurb: 'Six in the tube, loaded one round at a time.', icon: 'lever', name: 'Lever-action', swapIcon: '\u2310' },
   view: { colour: '#8a5a2b', position: [0.19, -0.22, -0.56], recipe: 'kit.rifle', rotation: [0, 0, 0] } };
 
-/** OF25: decision handles are the shard's own catalogues (every spawn, strike and move sorted by id, format
- *  `buildDecisionRegistries`). Alone, a fixture's handles are its own; composed into the stranger shard, `compose` sets
- *  CATALOGUE from the whole shard so each guest names the same rows. */
-let CATALOGUE = null;
-const A = (id, alone) => CATALOGUE?.actors.get(id) ?? alone, S = (id, alone) => CATALOGUE?.strikes.get(id) ?? alone,
-  M = (id, alone) => CATALOGUE?.moves.get(id) ?? alone;
 const DIMS = { bodyY: 1, bodyHalfLen: 0.6, bodyRadius: 0.5, headRadius: 0.35, legLen: 0.6, feet: [], halfWidth: 0.5 };
 const MODS = { speed: 1, chargeDist: 1, chargeDamage: 0, damageTaken: 1, relentless: false };
 function species(id, label, hp, extra = {}) {
@@ -83,9 +68,16 @@ const strike = (id, extra = {}) => ({ id, shape: { kind: 'sphere', radius: 1.8 }
   range: 1.8, damage: 1, tags: ['dmg.melee'], weight: 1, speed: 0, ...extra });
 const look = (id, colour) => ({ id: `${id}.look`, species: id, recipe: 'engine.sphere', material: null,
   parameters: { colour, radius: 0.5, heightSegments: 6, widthSegments: 10 }, animation: { recipe: 'engine.scale-wave', parameters: {} } });
-function script(id, actor, wasm, row) {
-  return { id, abi: '1.0', side: 'sim', module: `blobs/wasm/${hash(wasm)}.wasm`, source: `behaviour/${id}.as`, binding: { brain: actor }, onFail: 'hold',
-    reads: [], stateVersion: 1, params: {}, actors: { self: actor }, ...row };
+/** HA26: a decision row on ABI v2, its source `behaviour/<id>.as` (fixtures/behaviour). The module is a placeholder until
+ *  `compileScripts` builds it against the whole shard's catalogues, as the engine binds it. */
+function script(id, actor, row) {
+  return { id, abi: '2.0', side: 'sim', pages: 1, module: `blobs/wasm/${'0'.repeat(64)}.wasm`, source: `behaviour/${id}.as`, binding: { brain: actor },
+    onFail: 'hold', reads: [], stateVersion: 1, params: {}, actors: { self: actor }, ...row };
+}
+/** A fixture's AssemblyScript source, by its row id; `from` reads another source and points it at this row's bindings. */
+function behaviour(id, from = id) {
+  const text = readFileSync(resolve(root, 'behaviour', `${from}.as`), 'utf8');
+  return { [`behaviour/${id}.as`]: from === id ? text : text.replace(`./generated/${from}1'`, `./generated/${id}'`) };
 }
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 
@@ -192,8 +184,8 @@ function count(sim) {
   return strikes;
 }
 /** `n` mechs on the kit biped: four plated attachments with part hp, a x2 pilot, laser and rockets from range; once a
- *  plate breaks (`part.broken`) it jets in on the player (a leap) and stomps (knockback). Handles sort by id: mechs 1..n;
- *  strikes laser 1, rockets 2, stomp 3; moves jets 1, walk 2. State 0 plates broken, 1 calls, 2 the jets (0, 1 aloft, 2 down). */
+ *  plate breaks (`part.broken`) it jets in on the player (a leap) and stomps (knockback). State: plates broken,
+ *  calls, the jets (0, 1 aloft, 2 down). */
 async function mechRows(home, n) {
   const body = skin('fixture.mech', BIPED), armour = part(), row = species('fixture.mech', 'Mech', 300);
   row.dims = { bodyY: 1.4, bodyHalfLen: 0.4, bodyRadius: 0.5, headRadius: 0.3, legLen: 0.9, feet: [], halfWidth: 0.6 };
@@ -203,19 +195,12 @@ async function mechRows(home, n) {
   row.temperament = { brain: 'none', reaction: 'aggressive', leash: 40, assist: 0, home: { speed: 2, stop: 1 } };
   row.abilities = [{ use: 'fixture.mech.rockets', range: [4, 20], cooldown: 2, weight: 1, projectile: { speed: 14, gravity: 0, radius: 0.3 } },
     { use: 'fixture.mech.stomp', range: 3, cooldown: 2, weight: 1, effect: 'knockback', strength: 4 }];
-  const mechs = [...Array(n).keys()].map(i => `fixture.mech.${i + 1}`), scripts = [], blobs = [];
+  const mechs = [...Array(n).keys()].map(i => `fixture.mech.${i + 1}`), scripts = [], sources = {};
   for (const [i, id] of mechs.entries()) {
-    const self = A(id, i + 1), [laser, rockets, stomp] = ['laser', 'rockets', 'stomp'].map((k, n) => S(`fixture.mech.${k}`, n + 1)),
-      [jets, walk] = ['jets', 'walk'].map((k, n) => M(`fixture.mech.${k}`, n + 1)), wasm = await compileScript(guest(`const p=read(${READ.nearestPlayer},${self},0);
-for(let i=0;i<events();i++){const k=i32(ev(i,0));if(k==${ON['part.broken']}&&ev(i,1)==${self})setState(0,state(0)+1);
-if(k==${ON['move.done']}&&state(2)==1){setState(2,2);if(p!=0)emit(${DO.move},${self},${walk},p,0);}}
-setState(1,state(1)+1);const n=i32(state(1));
-if(p!=0){if(state(0)==0){if(n%10==0)emit(${DO.strike},${self},n%20==0?${laser}:${rockets},p,0);}
-else if(state(2)==0){setState(2,1);emit(${DO.move},${self},${jets},p,0);}
-else if(state(2)==2&&n%10==0)emit(${DO.strike},${self},${stomp},p,0);}`, 3), { abi: 1 });
-    if (!blobs.some(blob => hash(blob) === hash(wasm))) blobs.push(wasm);
-    scripts.push({ ...script(`mech${self}`, id, wasm, { on: ['start', 'tick', 'part.broken', 'move.done'], tick: 10, commands: ['move', 'strike'], reads: ['nearestPlayer'],
-      state: [{ name: 'broken', type: 'f64', default: 0, scope: 'binding' }, { name: 'calls', type: 'f64', default: 0, scope: 'binding' }, { name: 'jets', type: 'f64', default: 0, scope: 'binding' }],
+    // one source for every mech (fixtures/behaviour/mech.as), each row on its own bindings
+    Object.assign(sources, behaviour(`mech${i + 1}`, 'mech'));
+    scripts.push({ ...script(`mech${i + 1}`, id, { on: ['tick', 'part.broken', 'move.done'], tick: 10, commands: ['move', 'strike'], reads: ['nearestPlayer'],
+      state: [{ name: 'broken', type: 'i32', default: 0, scope: 'binding' }, { name: 'calls', type: 'i32', default: 0, scope: 'binding' }, { name: 'jets', type: 'i32', default: 0, scope: 'binding', min: 0, max: 2 }],
       actors: { mech: id }, strikes: { laser: 'fixture.mech.laser', rockets: 'fixture.mech.rockets', stomp: 'fixture.mech.stomp' },
       moves: { jets: 'fixture.mech.jets', walk: 'fixture.mech.walk' } }), binding: { shard: true } });
   }
@@ -226,7 +211,7 @@ else if(state(2)==2&&n%10==0)emit(${DO.strike},${self},${stomp},p,0);}`, 3), { a
     looks: [body.look],
     moves: [{ id: 'fixture.mech.jets', kind: 'leap', to: { kind: 'target' }, height: 4 },
       { id: 'fixture.mech.walk', kind: 'stalk', speed: 3, turn: 3, ground: true, standOff: 2, above: 0, ready: { kind: 'band', tolerance: 0.5 } }],
-    scripts, files: [...body.files, armour.file], blobs, encounters: mechs.map(id => fight(id, 'Mech', [home.x, 0, home.z + 6])),
+    scripts, sources, files: [...body.files, armour.file], encounters: mechs.map(id => fight(id, 'Mech', [home.x, 0, home.z + 6])),
   };
 }
 
@@ -239,7 +224,7 @@ function humanoid(id, label, hp, size, scale, names = ['swing', 'slam']) {
   row.dims = { bodyY: 1 * scale, bodyHalfLen: 0.3 * scale, bodyRadius: 0.4 * scale, headRadius: 0.25 * scale, legLen: 0.9 * scale, feet: [], halfWidth: 0.45 * scale };
   row.body = { skeleton: 'biped', size, scale, look: `${id}.look` };
   row.abilities = moves.map(move => move.ability);
-  return { species: [row], strikes: moves.map(move => move.strike), looks: [body.look], scripts: [], blobs: [], files: body.files };
+  return { species: [row], strikes: moves.map(move => move.strike), looks: [body.look], scripts: [], files: body.files };
 }
 /** CC18d's witness: every kit ranged template lands on the player inside 60 s. */
 function allLand(id, names) {
@@ -269,14 +254,12 @@ const FIXTURES = {
   ranged: { rows: () => humanoid('fixture.ranged', 'Kit ranged', 300, 'medium', 1, ['breath', 'shoot', 'spit', 'throw']), witness: allLand('fixture.ranged', ['breath', 'shoot', 'spit', 'throw']) },
   troll: {
     async rows() {
-      // state 0: the last hit's tags said fire (bit 0 of the hit's tag mask, the row's first tag alias)
-      const wasm = await compileScript(guest(`for(let i=0;i<events();i++){if(ev(i,0)==${ON.hit})setState(0,(i32(ev(i,5))&1)!=0?1:0);}
-if(state(0)==0)emit(${DO.heal},self(),3,0,0);`), { abi: 1 });
+      // the last hit's tags said fire (bit 0 of the hit's tag mask, the row's first tag alias): fixtures/behaviour/troll.as
       return {
         species: [species('fixture.troll', 'Troll', 200)], strikes: [strike('fixture.troll.claw')], looks: [look('fixture.troll', [0.35, 0.5, 0.3])],
-        scripts: [script('troll', 'fixture.troll', wasm, { on: ['tick', 'hit'], tick: 10, commands: ['heal'], tags: { fire: 'dmg.fire' },
-          state: [{ name: 'burnt', type: 'f64', default: 0, scope: 'binding' }] })],
-        blobs: [wasm],
+        scripts: [script('troll', 'fixture.troll', { on: ['tick', 'hit'], tick: 10, commands: ['heal'], tags: { fire: 'dmg.fire' },
+          state: [{ name: 'burnt', type: 'bool', default: false, scope: 'binding' }] })],
+        sources: behaviour('troll'),
       };
     },
     witness(sim, actor, step) {
@@ -293,18 +276,15 @@ if(state(0)==0)emit(${DO.heal},self(),3,0,0);`), { abi: 1 });
   chameleon: {
     async rows() {
       // hidden (fade 0.1, unlockable) until the nearest player is inside its 4 m reveal radius; then shown, lockable,
-      // and its tongue pulls that player 6 m, once (state 0)
-      const wasm = await compileScript(guest(`const p=read(${READ.nearestPlayer},self(),0);const d=p==0?1e9:read(${READ.distance},self(),p);
-if(d<=4){emit(${DO.actorChannel},self(),0,1,0);emit(${DO.lockable},self(),1,0,0);if(state(0)==0){emit(${DO.pull},p,6,self(),0);setState(0,1);}}
-else{emit(${DO.actorChannel},self(),0,0.1,0);emit(${DO.lockable},self(),0,0,0);}`), { abi: 1 });
+      // and its tongue pulls that player 6 m, once: fixtures/behaviour/chameleon.as
       const row = species('fixture.chameleon', 'Chameleon', 60, { senses: { notice: 4, reveal: 4 } });
       row.body = { ...row.body, channels: [{ name: 'fade', initial: 0.1 }], bind: { opacity: 'fade' } };
       row.temperament.tuning.speed = 0;
       return {
         species: [row], strikes: [strike('fixture.chameleon.claw')], looks: [look('fixture.chameleon', [0.3, 0.7, 0.3])],
-        scripts: [script('chameleon', 'fixture.chameleon', wasm, { on: ['tick'], tick: 10, commands: ['actorChannel', 'lockable', 'pull'],
-          reads: ['nearestPlayer', 'distance'], state: [{ name: 'tongue', type: 'f64', default: 0, scope: 'binding' }] })],
-        blobs: [wasm],
+        scripts: [script('chameleon', 'fixture.chameleon', { on: ['tick'], tick: 10, commands: ['actorChannel', 'lockable', 'pull'],
+          reads: ['nearestPlayer', 'distance'], state: [{ name: 'tongue', type: 'bool', default: false, scope: 'binding' }] })],
+        sources: behaviour('chameleon'),
       };
     },
     witness(sim, actor, step) {
@@ -324,19 +304,9 @@ else{emit(${DO.actorChannel},self(),0,0.1,0);emit(${DO.lockable},self(),0,0,0);}
   },
   dragon: {
     async rows(home) {
-      // Handles are each catalogue sorted by id: actor 1; strikes breath 1, claw 2, fireball 3, tail 4; moves climb 1,
-      // land 2, orbit 3, walk 4. state 0: the phase (0 air, 1 landed); state 1: decision calls. The air phase climbs,
-      // then orbits the player breathing and spitting fireballs; the encounter's hp gate (half) lands it, and it walks
-      // in to fight on with claws and tail. Landed but whole again (its spawn's respawn stood it up), it takes wing anew.
-      const me = A('fixture.dragon', 1), [breath, claw, fireball, tail] = ['breath', 'claw', 'fireball', 'tail'].map((k, n) => S(`fixture.dragon.${k}`, n + 1));
-      const [climb, land, orbit, walk] = ['climb', 'land', 'orbit', 'walk'].map((k, n) => M(`fixture.dragon.${k}`, n + 1));
-      const wasm = await compileScript(guest(`const p=read(${READ.nearestPlayer},${me},0);const hp=read(${READ.hpShare},${me},0);
-for(let i=0;i<events();i++){const k=i32(ev(i,0));if(k==${ON.start})emit(${DO.move},${me},${climb},0,0);
-if(k==${ON["move.done"]})emit(${DO.move},${me},state(0)==0?${orbit}:${walk},state(0)==0?0:p,0);}
-if(state(0)==0&&hp<=0.5){setState(0,1);emit(${DO.move},${me},${land},0,0);}
-if(state(0)==1&&hp>0.5){setState(0,0);emit(${DO.move},${me},${climb},0,0);}
-setState(1,state(1)+1);const n=i32(state(1));
-if(p!=0&&n%6==0){if(state(0)==0)emit(${DO.strike},${me},n%12==0?${breath}:${fireball},p,0);else emit(${DO.strike},${me},n%12==0?${claw}:${tail},p,0);}`, 2), { abi: 1 });
+      // The air phase climbs, then orbits the player breathing and spitting fireballs; the encounter's hp gate (half) lands
+      // it, and it walks in to fight on with claws and tail. Landed but whole again (its spawn's respawn stood it up), it
+      // takes wing anew: fixtures/behaviour/dragon.as
       const row = species('fixture.dragon', 'Dragon', 400, { flight: { altitude: 6, above: 'world', climbRate: 6, diveRate: 8 } });
       row.dims = { bodyY: 1.2, bodyHalfLen: 1.6, bodyRadius: 0.8, headRadius: 0.5, legLen: 0.6, feet: [], halfWidth: 1.2 };
       row.body = { ...row.body, size: 'large' };
@@ -352,20 +322,22 @@ if(p!=0&&n%6==0){if(state(0)==0)emit(${DO.strike},${me},n%12==0?${breath}:${fire
           { id: 'fixture.dragon.orbit', kind: 'orbit', speed: 5, turn: 3, center: [home.x, home.z], r: 8, y: 6 },
           { id: 'fixture.dragon.land', kind: 'lie', speed: 0, turn: 2, from: 6, to: 0, rate: 3, yawLead: 0 },
           { id: 'fixture.dragon.walk', kind: 'stalk', speed: 3, turn: 3, ground: true, standOff: 2, above: 0, ready: { kind: 'band', tolerance: 0.5 } }],
-        scripts: [{ ...script('dragon', 'fixture.dragon', wasm, { on: ['start', 'tick', 'move.done'], tick: 10, commands: ['move', 'strike'],
-          reads: ['nearestPlayer', 'hpShare'], state: [{ name: 'phase', type: 'f64', default: 0, scope: 'binding' }, { name: 'calls', type: 'f64', default: 0, scope: 'binding' }],
+        scripts: [{ ...script('dragon', 'fixture.dragon', { on: ['start', 'tick', 'move.done'], tick: 10, commands: ['move', 'strike'],
+          reads: ['nearestPlayer', 'hpShare'], state: [{ name: 'phase', type: 'i32', default: 0, scope: 'binding', min: 0, max: 1 }, { name: 'calls', type: 'i32', default: 0, scope: 'binding' }],
           actors: { dragon: 'fixture.dragon' }, strikes: { claw: 'fixture.dragon.claw', breath: 'fixture.dragon.breath', fireball: 'fixture.dragon.fireball', tail: 'fixture.dragon.tail' },
           moves: { climb: 'fixture.dragon.climb', orbit: 'fixture.dragon.orbit', land: 'fixture.dragon.land', walk: 'fixture.dragon.walk' } }), binding: { shard: true } }],
         // an encounter owns the dragon (its controller); its two phases name the hp gate the script lands at
         encounters: [{ id: 'fixture.dragon.fight', entity: 'fixture.dragon', kind: 'boss', panel: null, name: 'Dragon', title: 'Stranger', retry: 'Again',
           arena: { at: [0, 0, 0], radius: 40 }, intro: 0, introShort: 0, respawn: { at: [0, 0, 0], yaw: 0 },
           phases: [{ at: 1, name: 'Air', caption: 'It takes wing', speed: 0, stopDistance: 0, turnRate: 2 }, { at: 0.5, name: 'Ground', caption: 'It lands', speed: 0, stopDistance: 0, turnRate: 2 }] }],
-        blobs: [wasm],
+        sources: behaviour('dragon'),
       };
     },
     witness(sim, actor, step) {
       const strikes = new Map();
       sim.host.events.on('damage.dealt', event => { if (event.req.moveId !== undefined) strikes.set(event.req.moveId, (strikes.get(event.req.moveId) ?? 0) + 1); }, sim.host.scope);
+      // the seed's spawn stands under an overhang (its top 3.6-4.2 m up): out from under it, the breath has a sight line
+      const player = sim.host.focusedPlayer; player.position.set(player.position.x + 8, player.position.y, player.position.z);
       const ground = actor.position.y;
       let high = 0; for (let s = 0; s < 20; s++) { step(1); high = Math.max(high, actor.position.y); }
       const air = actor.position.y;
@@ -447,7 +419,7 @@ if(p!=0&&n%6==0){if(state(0)==0)emit(${DO.strike},${me},n%12==0?${breath}:${fire
         volumes: [{ part: 'body', bone: 'body', shape: 'capsule', radius: 0.8, halfLength: 0.6, axis: 'z', multiplier: 1 }, ...HEADS.map(head => ball(head, HEAD_BONES[head], 0.35, 1.5, { hp: 50, channel: head }))],
         attachments: HEADS.map(head => ({ id: `hydra.${head}`, socket: HEAD_BONES[head], meshes: [{ id: `hydra.${head}.mesh`, geometry: mesh.geometry, material: 'toon' }], part: head })) };
       row.temperament.tuning.speed = 0;
-      return { species: [row], strikes: [strike('fixture.hydra.claw')], looks: [body.look], scripts: [], files: [...body.files, mesh.file], blobs: [] };
+      return { species: [row], strikes: [strike('fixture.hydra.claw')], looks: [body.look], scripts: [], files: [...body.files, mesh.file] };
     },
     witness(sim, actor, step) {
       const broken = [], hp = actor.hp;
@@ -472,13 +444,9 @@ if(p!=0&&n%6==0){if(state(0)==0)emit(${DO.strike},${me},n%12==0?${breath}:${fire
   },
   shifter: {
     async rows() {
-      // actor 1 the man (a biped), 2 the beast (a quadruped: the skeleton changes). Path a: at 75% the man's `beast` channel
-      // swaps its look on one body; path b: at 50% it despawns and the beast spawns in its place at its hp %.
-      const manH = A('fixture.shifter', 1), beastH = A('fixture.shifter.beast', 2);
-      const wasm = await compileScript(guest(`for(let i=0;i<events();i++){if(ev(i,0)==${ON.start})emit(${DO.despawn},${beastH},0,0,0);}
-const hp=read(${READ.hpShare},${manH},0);
-if(state(0)==0&&hp<=0.75){emit(${DO.actorChannel},${manH},0,1,0);setState(0,1);}
-else if(state(0)==1&&hp<=0.5){emit(${DO.despawn},${manH},${beastH},0,0);setState(0,2);}`), { abi: 1 });
+      // the man (a biped) and the beast (a quadruped: the skeleton changes). Path a: at 75% the man's `beast` channel
+      // swaps its look on one body; path b: at 50% it despawns and the beast spawns in its place at its hp %:
+      // fixtures/behaviour/shifter.as
       const man = skin('fixture.shifter', BIPED), beast = skin('fixture.shifter.beast', QUADRUPED);
       const form = species('fixture.shifter', 'Shifter', 200), other = species('fixture.shifter.beast', 'Shifter beast', 300);
       form.body = { skeleton: 'biped', size: 'medium', scale: 1, look: 'fixture.shifter.look', channels: [{ name: 'beast' }], swap: { channel: 'beast', look: 'fixture.shifter.wolf' } };
@@ -487,9 +455,9 @@ else if(state(0)==1&&hp<=0.5){emit(${DO.despawn},${manH},${beastH},0,0);setState
       return {
         species: [form, other], strikes: [strike('fixture.shifter.claw')],
         looks: [man.look, beast.look, { ...look('fixture.shifter', [0.5, 0.4, 0.3]), id: 'fixture.shifter.wolf' }],
-        scripts: [{ ...script('shifter', 'fixture.shifter', wasm, { on: ['start', 'tick'], tick: 10, commands: ['actorChannel', 'despawn'], reads: ['hpShare'],
-          state: [{ name: 'form', type: 'f64', default: 0, scope: 'binding' }], actors: { man: 'fixture.shifter', beast: 'fixture.shifter.beast' } }), binding: { shard: true } }],
-        files: [...man.files, ...beast.files], blobs: [wasm],
+        scripts: [{ ...script('shifter', 'fixture.shifter', { on: ['start', 'tick'], tick: 10, commands: ['actorChannel', 'despawn'], reads: ['hpShare'],
+          state: [{ name: 'form', type: 'i32', default: 0, scope: 'binding', min: 0, max: 2 }], actors: { man: 'fixture.shifter', beast: 'fixture.shifter.beast' } }), binding: { shard: true } }],
+        sources: behaviour('shifter'), files: [...man.files, ...beast.files],
         encounters: [fight('fixture.shifter', 'Shifter', [0, 0, 0]), fight('fixture.shifter.beast', 'Beast', [0, 0, 0])],
       };
     },
@@ -518,7 +486,7 @@ else if(state(0)==1&&hp<=0.5){emit(${DO.despawn},${manH},${beastH},0,0);setState
       row.body = { skeleton: 'biped', stance: 'horizontal', trail: TREX_TAIL, size: 'large', scale: 1, look: 'fixture.trex.look' };
       row.abilities = [{ use: 'fixture.trex.bite', range: 3, cooldown: 2, weight: 1, from: 'mouth' },
         { use: 'fixture.trex.sweep', range: 4, cooldown: 3, weight: 1, from: 'tail' }];
-      return { species: [row], looks: [body.look], scripts: [], files: body.files, blobs: [],
+      return { species: [row], looks: [body.look], scripts: [], files: body.files,
         // open ground, clear of the seed's hall: a wall between the player and the tail's tip blocks the sweep, as it should
         spawns: [{ id: 'fixture.trex', species: 'fixture.trex', yaw: Math.PI, at: [-100, 0, 100] }],
         strikes: [strike('fixture.trex.bite', { shape: { kind: 'sphere', radius: 2.5 }, range: 3, tags: ['creature.bite'] }),
@@ -550,7 +518,7 @@ else if(state(0)==1&&hp<=0.5){emit(${DO.despawn},${manH},${beastH},0,0);setState
         tuning: { speed: 1.2, turnRate: 4, thinkDivisor: 3, attackCooldownTicks: 60, wanderRadius: 0, wanderEveryTicks: 420 } };
       row.senses = { notice: 4 };
       row.mount = { gaits: HORSE_GAITS };
-      return { species: [row], strikes: [strike('fixture.bonehorse.claw')], looks: [body.look], scripts: [], files: body.files, blobs: [],
+      return { species: [row], strikes: [strike('fixture.bonehorse.claw')], looks: [body.look], scripts: [], files: body.files,
         spawns: [{ id: 'fixture.bonehorse', species: 'fixture.bonehorse', yaw: Math.PI, at: [-100, 0, 100] }] }; // open ground, clear of the seed's hall
     },
     witness(sim, horse, step) {
@@ -596,11 +564,6 @@ async function compose(src) {
   writeHandwrittenSource(src, SLUG);
   const read = section => JSON.parse(readFileSync(resolve(src, 'sections', `${section}.json`), 'utf8'));
   const write = (section, value) => { mkdirSync(resolve(src, 'sections', section, '..'), { recursive: true }); writeFileSync(resolve(src, 'sections', `${section}.json`), `${JSON.stringify(value)}\n`); };
-  // pass 1 reads every fixture's ids for the shard's catalogues; pass 2 compiles each guest against them
-  CATALOGUE = null;
-  const first = await gather(kit, src);
-  const sorted = names => new Map([...names].sort().map((name, index) => [name, index + 1]));
-  CATALOGUE = { actors: sorted(first.spawns.map(row => row.id)), strikes: sorted(first.strikes.map(row => row.id)), moves: sorted(first.moves.map(row => row.id)) };
   const all = await gather(kit, src);
   for (const key of ['species', 'strikes', 'looks', 'scripts', 'moves', 'encounters', 'brains', 'spawns']) {
     const ids = all[key].map(row => row.id), twice = ids.filter((id, i) => ids.indexOf(id) !== i);
@@ -618,6 +581,7 @@ async function compose(src) {
     { actions: ['attack', 'aim', 'reload'], id: LEVER.context, keysFrom: 'weapon.ranged', lockable: false, touch: 'ranged' }];
   write('combat/items', items);
   const spawns = writeRows(src, all, read, write);
+  await writeScripts(src, all, read, write);
   await card(src, read, write);
   return spawns;
 }
@@ -665,9 +629,10 @@ async function card(src, read, write) {
 }
 /** Every fixture's rows at its place in the world, the Python pair and the kit population, merged. */
 async function gather(kit, src) {
-  const all = { species: [], strikes: [], looks: [], scripts: [], blobs: [], files: [], moves: [], encounters: [], brains: [], spawns: [] };
+  const all = { species: [], strikes: [], looks: [], scripts: [], files: [], moves: [], encounters: [], brains: [], spawns: [], sources: {} };
   const take = (rows, spawns) => {
-    for (const key of ['species', 'strikes', 'looks', 'scripts', 'blobs', 'files', 'moves', 'encounters', 'brains']) all[key].push(...(rows[key] ?? []));
+    for (const key of ['species', 'strikes', 'looks', 'scripts', 'files', 'moves', 'encounters', 'brains']) all[key].push(...(rows[key] ?? []));
+    Object.assign(all.sources, rows.sources ?? {});
     all.spawns.push(...spawns);
   };
   for (const [id, [x, z]] of Object.entries(LAYOUT)) {
@@ -703,7 +668,8 @@ async function gather(kit, src) {
   }
   return all;
 }
-/** Write merged rows into the seed at `src`: sections, wasm guests and bodies, and the index entries that admit them. */
+/** Write merged rows into the seed at `src`: sections and bodies, and the index entries that admit them (`writeScripts`
+ *  adds the decision modules once the rest is written). */
 function writeRows(src, rows, read, write) {
   const spawns = rows.spawns;
   write('actors/species', { rows: { species: rows.species } });
@@ -711,12 +677,7 @@ function writeRows(src, rows, read, write) {
   write('look/materials', { rows: { looks: rows.looks } });
   write('actors/creatures', { creatures: { brains: rows.brains ?? [], groups: [], spawns: spawns.map((row, i) => ({
     variant: 'plain', brain: null, strike: null, seed: 17 + i, scale: 1, yaw: Math.PI, ...row })) } });
-  mkdirSync(resolve(src, 'blobs/wasm'), { recursive: true });
   const index = JSON.parse(readFileSync(resolve(src, 'shard.json'), 'utf8')), have = new Set(index.files.map(row => row.hash));
-  for (const blob of rows.blobs) {
-    const path = `blobs/wasm/${hash(blob)}.wasm`; if (have.has(hash(blob))) continue; have.add(hash(blob)); writeFileSync(resolve(src, path), blob);
-    index.files.push({ compressed: blob.length, critical: true, decoded: blob.length, dependencies: [], draws: 0, gpu: 0, hash: hash(blob), kind: 'wasm', path, triangles: 0 }); index.admission.critical.push(hash(blob)); index.admission.budgets.sim.compressed += blob.length; index.admission.budgets.sim.resident += blob.length * 4 + 131072; index.admission.serverBudget.memory += blob.length * 4 + 131072;
-  }
   for (const file of rows.files ?? []) {
     const id = hash(file.bytes), path = `blobs/${file.kind}/${id}.${file.kind}`;
     if (have.has(id)) continue; have.add(id);
@@ -728,13 +689,8 @@ function writeRows(src, rows, read, write) {
     index.admission.budgets.library.compressed += file.bytes.length; index.admission.budgets.library.resident += cost.decoded + cost.gpu;
   }
   const moves = rows.moves ?? [];
-  for (const section of [...(rows.scripts.length > 0 ? ['sim/scripts'] : []), ...(moves.length === 0 ? [] : ['actors/moves'])]) {
-    if (index.sections.some(row => row.name === section)) continue;
-    index.sections.push({ bytes: 0, hash: '0'.repeat(64), name: section, path: `sections/${section}.json`, schema: `wildshard:${section}@1` });
-  }
-  index.sections.sort((a, b) => a.name < b.name ? -1 : 1);
+  if (moves.length > 0) declareSection(index, 'actors/moves');
   writeFileSync(resolve(src, 'shard.json'), `${JSON.stringify(index)}\n`);
-  if (rows.scripts.length > 0) write('sim/scripts', rows.scripts);
   if (moves.length > 0) write('actors/moves', moves);
   if ((rows.encounters ?? []).length > 0) write('combat/encounters', { encounters: rows.encounters });
   // Meta QA 11-24 row 45 (MA15): the seed's boss panels name the seed's own encounters (Brasscap's Dust Wyrm), which the
@@ -743,6 +699,37 @@ function writeRows(src, rows, read, write) {
   const ui = read('ui/ui'), declared = new Set((rows.encounters ?? []).map(row => row.id));
   write('ui/ui', { ...ui, ui: (ui.ui ?? []).filter(row => row.kind !== 'bossPanel' || declared.has(row.encounter)) });
   return spawns;
+}
+
+/** A section the seed does not declare yet, in the index (format measures it at pack). */
+function declareSection(index, section) {
+  if (!index.sections.some(row => row.name === section)) index.sections.push({ bytes: 0, hash: '0'.repeat(64), name: section, path: `sections/${section}.json`, schema: `wildshard:${section}@1` });
+  index.sections.sort((a, b) => a.name < b.name ? -1 : 1);
+}
+/** HA26: compile the decision rows to ABI v2 against the shard's own catalogues (the whole written seed, settled and
+ *  admitted as the engine reads it, so each handle is the engine's), then add each module and the `sim/scripts` rows. */
+async function writeScripts(src, rows, read, write) {
+  if (rows.scripts.length === 0) return;
+  mkdirSync(scratch, { recursive: true });
+  const settled = mkdtempSync(resolve(scratch, 'settle-'));
+  let shard, sections;
+  try { settleHandwritten(src, settled); ({ shard, sections } = validateOutputProduct(settled)); } finally { rmSync(settled, { recursive: true, force: true }); }
+  const targets = sections.get('world/targets'), plan = sections.get('sim/runtime-plan');
+  const registries = buildDecisionRegistries(shard, parseActorMoves(sections.get('actors/moves') ?? []), targets === undefined ? undefined : parseWorldTargets(targets),
+    decisionStrikeRows(shard, readCreatureStrikes(sections.get('actors/strikes') ?? [])), rows.scripts,
+    shard.runtime === null && plan !== undefined ? nativeRuntimeActorIds(plan) : []);
+  const built = await compileDecisionScripts(rows.scripts, registries, new Map(Object.entries(rows.sources)), { asLineCeiling: 200 });
+  const index = JSON.parse(readFileSync(resolve(src, 'shard.json'), 'utf8')), have = new Set(index.files.map(row => row.hash));
+  mkdirSync(resolve(src, 'blobs/wasm'), { recursive: true });
+  for (const { file, bytes } of built.blobs) {
+    if (have.has(file.hash)) continue; have.add(file.hash); writeFileSync(resolve(src, file.path), bytes);
+    index.files.push({ compressed: bytes.length, critical: true, decoded: bytes.length, dependencies: [], draws: 0, gpu: 0, hash: file.hash, kind: 'wasm', path: file.path, triangles: 0 });
+    index.admission.critical.push(file.hash); index.admission.budgets.sim.compressed += bytes.length;
+    index.admission.budgets.sim.resident += bytes.length * 4 + 131072; index.admission.serverBudget.memory += bytes.length * 4 + 131072;
+  }
+  declareSection(index, 'sim/scripts');
+  writeFileSync(resolve(src, 'shard.json'), `${JSON.stringify(index)}\n`);
+  write('sim/scripts', built.rows);
 }
 
 if (name === 'compose') {
@@ -768,12 +755,7 @@ try {
   const spawns = rows.spawns ?? rows.species.map(row => ({ id: row.id, species: row.id }));
   write('actors/creatures', { creatures: { brains: [], groups: [], spawns: spawns.map((row, i) => ({
     variant: 'plain', brain: null, strike: null, seed: 17 + i, scale: 1, yaw: Math.PI, at: [spawnAt.x + i * 3, 0, spawnAt.z + 6], ...row })) } });
-  mkdirSync(resolve(src, 'blobs/wasm'), { recursive: true });
   const index = JSON.parse(readFileSync(resolve(src, 'shard.json'), 'utf8'));
-  for (const blob of rows.blobs) {
-    const path = `blobs/wasm/${hash(blob)}.wasm`; writeFileSync(resolve(src, path), blob);
-    index.files.push({ compressed: blob.length, critical: true, decoded: blob.length, dependencies: [], draws: 0, gpu: 0, hash: hash(blob), kind: 'wasm', path, triangles: 0 }); index.admission.critical.push(hash(blob)); index.admission.budgets.sim.compressed += blob.length; index.admission.budgets.sim.resident += blob.length * 4 + 131072; index.admission.serverBudget.memory += blob.length * 4 + 131072;
-  }
   // AC6: skins (a GLB and its metadata, a library root) and attachment meshes
   for (const file of rows.files ?? []) {
     const id = hash(file.bytes), path = `blobs/${file.kind}/${id}.${file.kind}`;
@@ -783,15 +765,11 @@ try {
     if (file.library === true) index.admission.library.push(id);
     index.admission.budgets.library.compressed += file.bytes.length; index.admission.budgets.library.resident += cost.decoded + cost.gpu;
   }
-  for (const section of [...(rows.scripts.length > 0 ? ['sim/scripts'] : []), ...(rows.moves === undefined ? [] : ['actors/moves'])]) {
-    if (index.sections.some(row => row.name === section)) continue;
-    index.sections.push({ bytes: 0, hash: '0'.repeat(64), name: section, path: `sections/${section}.json`, schema: `wildshard:${section}@1` });
-  }
-  index.sections.sort((a, b) => a.name < b.name ? -1 : 1);
+  if (rows.moves !== undefined) declareSection(index, 'actors/moves');
   writeFileSync(resolve(src, 'shard.json'), `${JSON.stringify(index)}\n`);
-  if (rows.scripts.length > 0) write('sim/scripts', rows.scripts);
   if (rows.moves !== undefined) write('actors/moves', rows.moves);
   if (rows.encounters !== undefined) write('combat/encounters', { encounters: rows.encounters });
+  await writeScripts(src, { scripts: rows.scripts, sources: rows.sources ?? {} }, read, write);
   const checked = spawnSync(process.execPath, ['packages/cli/bin/wildshard.mjs', 'check', work, '--json'], { cwd: sdk, encoding: 'utf8' });
   let report;
   try { report = JSON.parse(checked.stdout); } catch { throw new Error(`check printed no report:\n${checked.stdout}\n${checked.stderr}`); }

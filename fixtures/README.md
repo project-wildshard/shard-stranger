@@ -24,7 +24,7 @@ The source seed and built products are rebuilt in per-run scratch.
 ## ST1: orc and ogre (`fixtures.mjs`)
 
 ```sh
-node --experimental-transform-types --import <engine>/scripts/sim-node-loader.mjs \
+node --experimental-transform-types --import <engine>/src/scripts/sim-node-loader.mjs \
   fixtures.mjs <sharddev> <engine> orc|ogre
 ```
 
@@ -38,20 +38,26 @@ lands 13 swings and 8 slams, the ogre 13 and 12.
 ## AC5: troll, chameleon, dragon (`fixtures.mjs`)
 
 ```sh
-node --experimental-transform-types --import <engine>/scripts/sim-node-loader.mjs \
+node --experimental-transform-types --import <engine>/src/scripts/sim-node-loader.mjs \
   fixtures.mjs <sharddev> <engine> troll|chameleon|dragon
 ```
 
-Each fixture writes its rows and ABI-1 guests (compiled by sharddev's own
-compiler) into the seed, runs `wildshard check`, then 60 s on the engine's
-server sim. Catalogue handles are each catalogue sorted by id.
+Each fixture writes its rows and its abi '2.0' decision scripts into the
+seed, runs `wildshard check`, then 60 s on the engine's server sim. A
+script is `behaviour/<name>.as` beside this file; sharddev's
+`compileDecisionScripts` builds it against the shard's registries, and it
+names actors, strikes and moves through its generated bindings
+(`./generated/<script>`), not numeric handles. (HA26, 2026-12-08: the
+ABI-1 guests built in `fixtures.mjs` went with the v1 host.)
 
 - troll: heals 3 a call until a hit's tags say fire.
 - chameleon: opacity channel 0.1 and unlockable until a player is inside
   its 4 m reveal radius; then shown, lockable, and a 6 m tongue pulls the
   player to its mouth.
 - dragon: climbs and orbits the player at 6 m breathing fire, lands at its
-  encounter's half-hp gate, walks in and fights with claws and tail.
+  encounter's half-hp gate, walks in and fights with claws and tail. The
+  seed's spawn stands under an overhang, so the witness steps the player
+  8 m out first; under it the breath has no sight line.
 
 State on 2026-11-18: sharddev pins format 0.37.1, which refuses body
 channels and the CC32 verbs, so these run against a local sharddev clone
@@ -64,7 +70,7 @@ away with the format release and the sharddev re-pin (QA29).
 ## AC6: mech, hydra, shape-shifter (`fixtures.mjs`)
 
 ```sh
-node --experimental-transform-types --import <engine>/scripts/sim-node-loader.mjs \
+node --experimental-transform-types --import <engine>/src/scripts/sim-node-loader.mjs \
   fixtures.mjs <sharddev> <engine> mech|mech8|hydra|shifter
 ```
 
@@ -123,7 +129,7 @@ gallops 10.0 and dismounts 1.5 m beside it.
 
 These fixtures moved from sharddev's scratch (`tmp/codex-te2e/stranger`, `2c42025`) into
 `project-wildshard/shard-stranger`. `fixtures.mjs compose` writes the shard itself into `../src`: every fixture
-at its own place, plus the kit wolf pack, the kit deer herd and a curated hero. Handles: a guest names actors,
-strikes and moves by the shard's catalogues (every id sorted), so `compose` builds each guest twice, the second
-time against the whole shard's catalogues (`CATALOGUE`); alone, a fixture keeps its own numbering.
-`composed-sim.mjs` runs the composed product for 60 s.
+at its own place, plus the kit wolf pack, the kit deer herd and a curated hero. `compose` compiles every
+decision script once, against the whole shard's registries (`writeScripts`). `compose` replaces the folder it is
+given: compose into scratch and copy `blobs`, `sections`, `mounts` and the top files into `src/`, which also holds
+the repo kit. `composed-sim.mjs` runs the composed product for 60 s.
