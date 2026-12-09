@@ -156,7 +156,10 @@ prints what happened as JSON. The shape:
   `wildshard schema` does not print the tape; this list is its whole shape for authors.
 - **`checkpointTick`**: the tick, from 1 to the tape's length, where prove saves the cell, unloads it and loads it
   again. The player must come back where they stood, and the rest of the tape must play as it would have.
-- **`requiredFacts`**: the facts the run must file, each a quest's `onComplete.fact`, at least one, no repeats.
+- **`requiredFacts`**: the facts the run must file, each a quest's `onComplete.fact`, no repeats. With none (and no
+  `requiredItems`) the tape is a **walk tape**, which any shard plays, a native one too: prove saves at `checkpointTick`,
+  restores in a fresh worker and replays the rest, which must land exactly where the straight run did (engine 0.1.130).
+  The tape is input, so adding or changing `proof.json` never makes the hero stale.
 
 Write a long tape with a few lines of code rather than by hand, for example 300 ticks of walking:
 
@@ -566,6 +569,16 @@ side, as `h = lerp(h, 0, smooth(186, 197, r) * (1 - smooth(9, 18, Math.min(Math.
 | `world.detail(id, instancedMesh, { cell, radius })` | Grass and small clutter the engine scatters near the camera |
 | `world.music({ day, night?, boss? })`, `world.ambience({ winds })` | The shard's score from the engine's own piano slots (`title`, `island`, `pine`; no audio bytes), by day, by night and while a boss fights, and a synth wind bed; either ends the scene's default silence, so quest steps are heard (format `audio`) |
 | `world.spawnAt(id, object, { species, variant, brain, strike, seed, scale, rank?, count?, when? })` | A creature spawn row (`creatures.spawns`) at `object`'s world position, facing its +z; a boss is a spawn its encounter names by `id` |
+| `world.days({ id, units, start, schedule, sun, fixed, presets, mode?, rate?, times?, sky? })` | The shard's one day clock and sky (`world/days`; HOST-AUDIT HA6): `mode` `running`, `fixed` or `scripted`, `rate`, named `times` and the `sky` dome and keys. Once |
+| `world.waypoint(id, object, { kind, radius?, network?, unlock?, encounter?, label? })` | A post at `object`'s world position and heading (`world/waypoints`; HA29): a `respawn` post, a `checkpoint` reaching `radius` makes the player's respawn, a `travel` post in a `network`. `world.spawn` is always the start post `start`; every build writes it, posts or none |
+| `world.tags({ id: meaning })`, `world.place(id, object, { tags, radius? })`, `world.volume(id, object, { tags, shape })`, `world.link(from, to, { oneWay?, cost?, tags? })` | Tags on placed things (`world/tags`; HA8): declare each tag once with what it marks, then tag points, volumes (a `box`, `sphere` or `cylinder` centred on `object`) and the ways between points. `world.part(name, build, { tags })` tags the part's collider. What a tag means is the shard's own; the engine keys only on the tags rows name |
+| `new Water(shape, { id?, swell?, driver? })`, `world.falls(id, lip, foot, { width, speed, feeds? })` | Moving water (HA10): a body's `swell` (Gerstner waves) and `driver` (a `tide` or named `states` a script moves it between), and a falling sheet from `lip` to `foot` that feeds the body `id` |
+| `world.weather({ id, states, initial, soak, dry, modes, climate? })` | A plain weather row (`world/weather`; HA9), in the order declared. Its `climate` holds declared channels (look inputs `weather.<id>`), local cells, quest holds, strikes, wind, lifts and rain cover. |
+| `world.style(style, fields?)` | The one look style (`look.style`; HA7): a lighting `preset` or graph, masks, tone, screen states and an image chain, and the world `fields` it reads. Once. |
+| `world.widget(row)` | A widget the engine draws (`ui/ui` `widgets`; HA28): a meter, readout, chip, badge, panel or theme, bound to declared state. In the order declared. |
+| `world.model(row, files?)`, `world.held(class, id, document)` | A model library row (`models/library`; HA11: a GLB or card, lods, far card, proxies, sockets, colliders, lights) with the files it names, each emitted under exactly that name (a build refuses a row naming a file it does not hold; a project uses `modelFile` on `withHostRows`), and an item's held document (`items/held/<class>/<id>.json`; HA14), checked as its `bow`, `firearm`, `blade`, `polearm` or `grapple` class; the item row names it by `held`. A project shard adds both with `withHostRows` (`@wildshard/sdk/hostRows`). |
+| `world.camp(row)`, `world.population(row)` | Camps (`actors/creatures` `camps`; HA15): a seeded spawn area of one species, a roster, wildlife ring or herd, with variants, a level band, conditions (`night`, day phases, weather, water, indoors, flags), a leash and moves; and the population over them (seed, slots, default leash, attack budget, minimum wind-up), once. |
+| `world.pages(section)`, `world.levels(section)`, `world.senses(section)` | The shard's pages (`world/pages`; HA12/13: stacked layers and forest, meadow, cave, interior and mover pages), the player's levels (`player/levels`; HA30: level bands, con colours, XP rules) and what hides and alerts the player (`actors/senses`; HA20: cover, stance, noise, ambush, safe volumes), each once. A project shard adds them with `withHostRows`. A species' `senses` and `mount` (HA17: riders, stamina, taming, saddles) are fields of its row. |
 | `world.creature(id, group, { species, size, scale?, skeleton?, volumes?, lock?, hits?, clips?, loops, material, materials?, family?, sockets?, attackSpan?, strikes? })` | A whole creature from a `Group` of named bone nodes built outside `world.scene`: its skinned GLB rig (each mesh rides its nearest bone, `clips` kept; one skinned mesh, a primitive per material, at most 8 materials), its skin in the library, the species row `id` and look `<id>.look`, and `strikes`, the strike rows its abilities name; 64 bones at most, at most 32 `sockets` (default every bone). Place it with `world.spawnAt(…, { species: id, … })`. The build also writes its phone mesh (half the vertices within 1% of its radius; the shard file option `creaturePhone` tunes it, `false` skips it), which the phone tier draws from the same clips; `wildshard content` lists its bones and both triangle counts |
 
 From `@wildshard/sdk/scene/author`: `solid` (collides), `paint` (a texture from a function), `Water` (a water
@@ -1521,6 +1534,11 @@ invalid. Fix the declaration or move the script, then build again. Codes `script
 #### shardfile-targets
 
 The world targets name an item or quest the shard does not declare. Declare it, or take it out. Code `world-targets`.
+
+#### shardfile-items
+
+An item names a held file the build does not carry, or a hit effect names a timed effect the shard does not declare.
+Carry the file under the name the item uses, or declare the effect. Code `item-templates`.
 
 #### shardfile-stream
 
