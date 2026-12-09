@@ -197,8 +197,8 @@ shard file with no captured hero or the generated card (`hero-missing`) and a ca
 **A curated hero** is hand-picked art, not a capture. Put `"curated": true` in `hero.json` and the art is kept: after a
 content change, `wildshard build` re-stamps `hero.json` itself when the images are the stamped ones (commit the new
 stamp), `wildshard hero . --stamp-existing` re-stamps swapped images, and `wildshard hero . --base`
-refuses rather than shoot the spawn view over them. A new version still needs a new picture (`hero-unchanged`): swap
-the art, then `--stamp-existing`. Remove `curated` to capture again.
+refuses rather than shoot the spawn view over them. A curated hero is meant to stay, so a new version may keep it:
+upload and the API skip `hero-unchanged` for it (NET-LAG NL12). Remove `curated` to capture again.
 
 ### Reading a browser proof
 
@@ -1411,7 +1411,7 @@ prepare again ("Uploading", steps 3 and 4).
 #### hero-unchanged
 
 Upload only: this new version's hero is the same as the previous version's (a new version needs a new hero).
-Capture a new hero, build, prepare and upload again.
+Capture a new hero, build, prepare and upload again. A curated hero (`"curated": true`) is never refused here.
 
 #### hero-missing
 
@@ -2231,7 +2231,9 @@ An open sea with waves. **Switched on:** a `sea` water row in `world/water`. **U
 
 ### `water.field`
 
-Ponds and wet ground across a field. **Switched on:** a water field in `world/field`. **Used by:** Nalati. **Row:** OF40.
+Ponds and wet ground across a field. **Switched on:** not yet; today the engine derives it from a native world's
+meadow (shard-format 0.89.0 deleted `world/field`, which had no user; one water replaces both). **Used by:** Nalati.
+**Row:** OF40.
 
 ### `quest`
 
