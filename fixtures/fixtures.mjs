@@ -602,6 +602,8 @@ async function card(src, read, write) {
   }
   rmSync(heroes, { recursive: true, force: true });
   index.identity = { ...index.identity, name: 'Stranger', author: 'Wildshard' };
+  // sdk 0.9.0's header: the shard's version is the repo's package version
+  index.shardVersion = JSON.parse(readFileSync(resolve(root, '..', 'package.json'), 'utf8')).version;
   writeFileSync(resolve(src, 'shard.json'), `${JSON.stringify(index)}\n`);
   const words = { biome: 'Stranger fixtures', blurb: 'A skeleton horse to ride, a dragon to fight, a wolf pack and a deer herd, and every fixture of the one format.' };
   const look = read('look/look'), hashes = Object.fromEntries(Object.entries(urls).map(([slot, url]) => [slot, url.replace(/^.*\/(\w{64})\.jpg$/u, '$1')]));

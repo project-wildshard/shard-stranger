@@ -430,12 +430,16 @@ Blender files (`.blend`), mockups and other working files never ship: keep them 
 runs in the game is data, or Wasm compiled from `behaviour/`. `shard.config.ts` and `generators/` run only at build
 time; lint refuses runtime code there (section 6).
 
-**Behaviour scripts read and write by name.** A `behaviour/` script imports the sdk's prelude, `./wildshard`, which
-build supplies: `shared(i)` and `player(i)` read state fields in their declared order, `eventCount()` and
-`eventType(i)` read the call's events, and `setShared(id, value)`, `setPlayer`, `setField`, `emit`, `spawn` and
-`moveTo` write its commands (four a call). Start `on_tick` with `begin()`, and re-export the ABI from it:
-`export { abi_version, init, in_ptr, in_cap, out_ptr, out_cap, out_count } from './wildshard';`. The Template's
-`behaviour/door.as` is the example. A script with its own addresses still builds.
+**Behaviour scripts read and write by name.** Every script is Wasm on script ABI v2
+([`SCRIPT-ABI.md`](https://github.com/project-wildshard/shard-format/blob/main/docs/SCRIPT-ABI.md)), and you never
+write a memory address. A `behaviour/` script exports `onTick(): void` and imports the sdk's numeric
+core, `./sdk/as/wsNumeric`, which build supplies: `input(i)` reads the host's input row (the shared state fields
+follow the host's own inputs, in their declared order), `events()`, `eventType(i)` and `eventValue(i)` read the call's
+events, `effect(op, a, b, c, d)` writes one effect (`effect(5, field, value, 0, 0)` sets a shared field), `query(kind,
+…)` asks its host and `reply(i)` reads the answer, and `state(i)` and `setState(i, value)` keep 16 numbers between
+calls. A generator compiles it with `ctx.compileNumericScript(name, sources)` and declares the module in `sim/modules`.
+Pastel Plain's `behaviour/door.as` and `generators/behaviour.ts` in the sdk are the example. `compileScript` builds
+ABI v2 only: ABI v0's prelude (`./wildshard`, `on_tick`, `begin()`) and ABI v1 were deleted (WASM-HOST H13, H26).
 
 **Repo layout.** A repo with one shard keeps its shard source at `src/` (`src/shard.config.ts`,
 `src/data/`, ...); a repo with several keeps `src/shards/<slug>/`. Commands take the repo (`.`) and find the shard
@@ -631,8 +635,9 @@ with a quest and loot, every row and how they connect, is worked through below (
 
 **A boss's decision script.** A boss encounter (added through `extend`) runs an AssemblyScript decision script: put the
 source in `behaviour/<name>.as` beside `shard.config.ts`, pass its `sim/scripts` row as `defineShard`'s `decisions`
-(`{ extend, decisions: [row] }`; the row names its `source`, its `binding.encounter` and the strikes and fields it
-drives), and cap its length with `export const buildOptions = { asLineCeiling: 100 }` in `shard.config.ts`. The build
+(`{ extend, decisions: [row] }`; the row declares `abi: '2.0'` and names its `source`, its `binding.encounter` and
+the strikes and fields it drives; `tick: 30` needs a written `tickReason`, and `inputs: true` lets it read the nearest
+eight players and their button presses), and cap its length with `export const buildOptions = { asLineCeiling: 100 }` in `shard.config.ts`. The build
 compiles it. The starter's Barrow Warden is the worked example: `generators/fights.ts` and `behaviour/warden.as`. A
 script that moves its actor (burrow, relocate, surface, leap) declares those moves as `moves` (`actors/moves` rows) and
 the spots they land on as `spots` (`world/targets` spots, `{ id, at: [x, y, z], yaw }`), beside `decisions` in the same
@@ -1235,6 +1240,13 @@ The shard source's folder name and its slug (`data/identity.json`) differ. Renam
 A field in your data does not have the shape the shard file needs. The message gives the path;
 `wildshard schema shardfile <pointer>` prints the expected shape.
 
+#### script-abi-retired
+
+A behaviour script is ABI 0 or ABI 1, which the game no longer runs (WASM-HOST H26): a `sim/scripts` row declares
+`abi: '1.0'`, or the shard ships a Wasm file no ABI v2 row names (a prebuilt module, or a blob with no script
+contract). Declare the row `abi: '2.0'` and let the build compile its `behaviour/*.as` source; delete any prebuilt Wasm
+the shard carries. *A boss's decision script* (section 2b) has the v2 row.
+
 #### build-refused
 
 Build stopped for a reason no rule above names. Read the message: it names the file, field or generator. Fix it and
@@ -1638,7 +1650,9 @@ message says which.
 code; its printed fix says what to change. In a shard repo it runs the repo's own `.oxlintrc.author.json` from the repo
 root, as the repo's `pnpm lint` does (with its `lint/ratchet.json`). `wildshard new` writes one (the sdk's own rules, its plugins
 under `node_modules/@wildshard/sdk/lint/`; oxlint comes with the sdk), so a new repo lints from its first check; a repo
-without one skips lint and says so.
+without one skips lint and says so. With the repo's `oxlint-tsgolint` installed the lint is type-aware, but only over
+the files a `tsconfig.json` program includes: a file none includes has no types for its imports, so it gets the other
+rules, and the lint line says how many files that was.
 
 #### pin-not-sdk
 
@@ -2054,6 +2068,19 @@ Upload now requires an authored `shardVersion` in the source's
 source's owning `package.json`. If both fields already exist and differ,
 set them to the intended version. Rebuild the shard before uploading.
 An explicit `wildshard upload --shard-version` must use that same version.
+
+#### migrate-0-10-0
+
+ABI 0 and v1 behaviour scripts are gone everywhere (WASM-HOST H26): the
+sdk builds on shard-format 0.88 and engine 0.1.129, which refuse a
+`sim/scripts` row at `abi: '1.0'` and any Wasm file no ABI v2 row names
+(`script-abi-retired`). Five old exports went with them:
+`@wildshard/sdk/as/prelude`, `directorAbi`, `test/compileDualScriptV2`,
+`commons/practiceCourse` (use `commons/courseProgram`) and
+`internal/engine/script/decisionModule`. No migration script runs: no
+shard repo imported them. After upgrading, run `wildshard check .`; a
+`script-abi-retired` refusal names the row or Wasm file to rebuild on
+`abi: '2.0'`.
 
 
 ## 8. Primitives
