@@ -325,6 +325,10 @@ raises the version too (step 6). Name a shard file to send one you made yourself
 3. **Commit.** Upload names the commit the bytes came from and refuses uncommitted changes to tracked files. The first
    time: `git init`, then commit (the `.gitignore` `new` wrote keeps the build output and `node_modules/` out).
    Every time: commit everything, the hero and `hero.json` included. Done when `git status` is clean.
+   Upload's own commits (the version raise, the hero and look stamp, the first commit) carry a Conventional Commits
+   subject (`chore(upload): ...`, at most 50 characters). A repo whose commit-msg hook asks an AI's commit for an
+   `Assisted-by` trailer takes upload's commit when `WILDSHARD_ASSISTED_BY=Claude:<model>` is set; without it the hook
+   refuses, upload prints the hook's words under its own line, and you commit those files by hand.
 4. **Prepare.** `wildshard prepare out/<slug>` records the draft in phone WebKit and turns it into the
    uploadable form (`sdk: "0.3"`). It serves engine's preparation client around the draft itself, fetched once from
    engine's release at the SDK's engine pin (about 310 MB, kept in `~/.cache/wildshard/dev-client`), so no engine
@@ -1286,6 +1290,18 @@ The report card prints each creature's bones, hit volumes and triangles beside t
 A creature has at most 16 hit volumes: its skeleton's default volumes plus its own `body.volumes`, counted by part.
 Keep one volume per part a hit should tell apart (head, body, a shield); merge the rest.
 
+#### creature-rig-joints
+
+A body that names `skeleton: 'quadruped'` is posed by the client's quadruped kit, which reads body, neck1, neck2, head,
+tail and the twelve leg joints (FL/FR_shoulder, carpus, fetlock; BL/BR_hip, stifle, hock); ears and belly are optional. A rig that lacks one fails the client's prepare ("Missing quadruped pose joint").
+Give the rig those joints, or name no skeleton in the body: the rig's own clips then play.
+
+#### undeclared-fixed-draw
+
+A world stage (an ambient flock, drawn models, a rope deck, a cover) draws a fixed draw by its slot. The slot must be a
+`slot` in the shard's fixed draws (a `models/*` section's `draws` rows, or a JSON file of fixed-draw rows); a geometry's build name is not a slot. The
+client's prepare refuses an undeclared one ("Undeclared fixed draw").
+
 #### creature-triangles
 
 Each size class has a triangle mark per creature: tiny 1,500, small 3,000, medium 6,000, large 12,000, giant 24,000.
@@ -1542,6 +1558,11 @@ The world targets name an item or quest the shard does not declare. Declare it, 
 
 An item names a held file the build does not carry, or a hit effect names a timed effect the shard does not declare.
 Carry the file under the name the item uses, or declare the effect. Code `item-templates`.
+
+#### shardfile-directors
+
+A quest or native assembly row names a director file (`directors/<name>.json`) the shard folder does not carry. Carry
+the file in the build, or take the name out of the row. Code `director-file`.
 
 #### shardfile-stream
 

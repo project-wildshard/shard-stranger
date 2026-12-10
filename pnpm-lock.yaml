@@ -7,7 +7,7 @@ settings:
 overrides:
   binaryen: npm:@pre-bundled/binaryen@132.0.0-patch-1
   assemblyscript>binaryen: npm:@pre-bundled/binaryen@131.0.0-nightly.20260721-patch-1
-  '@wildshard/format': npm:@wildshard/shard-format@0.109.0
+  '@wildshard/format': npm:@wildshard/shard-format@0.110.0
 
 packageExtensionsChecksum: sha256-4P1RJ7hiMsYRXNZzR/7SRp0cgnOnjqO4CXUbDAZm8KE=
 
@@ -19,14 +19,14 @@ importers:
         specifier: 0.186.0
         version: 0.186.0
       '@wildshard/cli':
-        specifier: 0.10.7
-        version: 0.10.7(@types/node@24.3.1)(@wildshard/engine@0.1.137(@types/three@0.186.0)(@typescript/typescript6@6.0.2)(playwright@1.65.0)(sharp@0.35.5(@types/node@24.3.1))(typescript@6.0.3)(vite@8.3.0(@types/node@24.3.1)(esbuild@0.28.2)))(three@0.186.0)(typescript@6.0.3)
+        specifier: 0.10.8
+        version: 0.10.8(@types/node@24.3.1)(@wildshard/engine@0.1.138(@types/three@0.186.0)(@typescript/typescript6@6.0.2)(playwright@1.65.0)(sharp@0.35.5(@types/node@24.3.1))(typescript@6.0.3)(vite@8.3.0(@types/node@24.3.1)(esbuild@0.28.2)))(three@0.186.0)(typescript@6.0.3)
       '@wildshard/format':
-        specifier: npm:@wildshard/shard-format@0.109.0
-        version: '@wildshard/shard-format@0.109.0(typescript@6.0.3)'
+        specifier: npm:@wildshard/shard-format@0.110.0
+        version: '@wildshard/shard-format@0.110.0(typescript@6.0.3)'
       '@wildshard/sdk':
-        specifier: 0.10.7
-        version: 0.10.7(@types/node@24.3.1)(@wildshard/engine@0.1.137(@types/three@0.186.0)(@typescript/typescript6@6.0.2)(playwright@1.65.0)(sharp@0.35.5(@types/node@24.3.1))(typescript@6.0.3)(vite@8.3.0(@types/node@24.3.1)(esbuild@0.28.2)))(three@0.186.0)(typescript@6.0.3)
+        specifier: 0.10.8
+        version: 0.10.8(@types/node@24.3.1)(@wildshard/engine@0.1.138(@types/three@0.186.0)(@typescript/typescript6@6.0.2)(playwright@1.65.0)(sharp@0.35.5(@types/node@24.3.1))(typescript@6.0.3)(vite@8.3.0(@types/node@24.3.1)(esbuild@0.28.2)))(three@0.186.0)(typescript@6.0.3)
       three:
         specifier: 0.186.0
         version: 0.186.0
@@ -539,27 +539,27 @@ packages:
     peerDependencies:
       valibot: ^1.5.0
 
-  '@wildshard/build@0.10.7':
-    resolution: {integrity: sha512-J8FxmG0a95N8haWKtT3hvbJNqqdYjL1e3H65IWFFZ9A66UG5VpdLzOU09svmfvUJ2c1r3I5jPjJUndsYqcVsZQ==}
+  '@wildshard/build@0.10.8':
+    resolution: {integrity: sha512-TcEN3v+zbhOEpjioqZS7Ug8YbRc3o+IrY2r+ju21s1yIuXn3BNM+/xgahJaxs/5FpO+wYKR7P3jaE7zw/xenIg==}
     engines: {node: '>=24.18.0 <27'}
     hasBin: true
     peerDependencies:
       three: 0.186.0
 
-  '@wildshard/cli@0.10.7':
-    resolution: {integrity: sha512-hSsRPwBmGvX3pf0NDRL9oztjGqZvTtRuAkL7YmGfYkK6TxFp0XItCFEX/kbVLTdLViEDO1W+C9IMA7wURCElFQ==}
+  '@wildshard/cli@0.10.8':
+    resolution: {integrity: sha512-+JhpmeeC1BLu2GS1O1JmSFAElz+AbxiQXTsdE+XjSwQ0f0Q7kP3Ly6N2TiWYVXTGNiqZ6GMlPIIqVSXjotBWwQ==}
     engines: {node: '>=24.18.0 <27'}
     hasBin: true
 
-  '@wildshard/dev@0.10.7':
-    resolution: {integrity: sha512-hVjPizK7isaxbC3uYR93Fx8VF97hFyKllGuEBWHGhOJgAHNhYivnkdN2To6rfAoDi16iretDaWbtb/n2Imxnzg==}
+  '@wildshard/dev@0.10.8':
+    resolution: {integrity: sha512-6ypFvl/V8WJdj3S6ycpxxJMCRD/Xt55yWSk9825LIP6U3CiQ6FeH8mqQN5dlowHaFQqeXhkUzsdBkOOyVTw8hw==}
     engines: {node: '>=24.18.0 <27'}
     hasBin: true
     peerDependencies:
       three: 0.186.0
 
-  '@wildshard/engine@0.1.137':
-    resolution: {integrity: sha512-rYa+gPh0KCfwA4qKtIDD0IVV0allL0OjxlAZxSfB4FaPTujj2vac5YSfcC0oTaJwSpVW4T/Wc8VW+OWfz17Ixw==}
+  '@wildshard/engine@0.1.138':
+    resolution: {integrity: sha512-vf8CalUbFMtI9VUuipwttOBKPJHd1vsl4y87P9JcaSkBja5KcS7Q2bpfxgip+e7nVZhdirx3J68j8MrkekNP6g==}
     engines: {node: '>=24.18.0 <27'}
     hasBin: true
     peerDependencies:
@@ -578,13 +578,13 @@ packages:
     bundledDependencies:
       - '@wildshard/format'
 
-  '@wildshard/kit@0.10.7':
-    resolution: {integrity: sha512-mOBBpzpk7CFPQ1QlptdT3mZlSWzwdXQDzOwchMxgXeuF9y0Nz5D1zZ4e3o1R2mOCSUMaHMpWPbpai8kZDhyZVQ==}
+  '@wildshard/kit@0.10.8':
+    resolution: {integrity: sha512-oOlJ8+cxAJ7U++MmBbV3xV/lCqXvTaNnW/TXU6I2Vdcs606+okT0GxyxCO6F7kibv6yvPwkRhXkDpO4RwCv8NQ==}
     peerDependencies:
       '@wildshard/sdk': '>=0.3.2 <1.0.0'
 
-  '@wildshard/sdk@0.10.7':
-    resolution: {integrity: sha512-z+vukPpsfyUb57ecSxLaOjJInSZoi14WXmmM9bPagml7a3zI2KRDL6ChGawmznG6PJ8cd6KXst1zSRGMKn9GBw==}
+  '@wildshard/sdk@0.10.8':
+    resolution: {integrity: sha512-GD5U9pQOAyk29bPistDh2VjHfLkccYBG52beeexWGCDEMEuBZDzSTH/Gtz4Vpe2f8447AC1Jd/Ew0e/X5ofEgA==}
     engines: {node: '>=24.18.0 <27'}
     peerDependencies:
       '@wildshard/engine': '*'
@@ -593,13 +593,13 @@ packages:
       '@wildshard/engine':
         optional: true
 
-  '@wildshard/shard-format@0.109.0':
-    resolution: {integrity: sha512-ZmzE4nzVffL6unywlo8IX2xEf/alXgKmg+xOTupRFkW9ZgTgAwA14tEH7msQq4girdFeaqD+Qqqw+iftEsf4WQ==}
+  '@wildshard/shard-format@0.110.0':
+    resolution: {integrity: sha512-JvYghQRGMXYhPS+dImUFIRy7yWnSIFALnrGT1sMVsLZY0/zQOhHJ93VYBQpqV9aYxqMKizB+P1S0EH2yauqFVg==}
     engines: {node: '>=24.18.0 <27'}
     hasBin: true
 
-  '@wildshard/upload@0.10.7':
-    resolution: {integrity: sha512-sWce5RqlQ3Ma1qkiUqSdsTFgmpnNBKgZvU8FVfWR2+2Oy5hgzwNjXeBFl/xeWmuWT7QTq9mYAK0Weh9nP9KnJQ==}
+  '@wildshard/upload@0.10.8':
+    resolution: {integrity: sha512-spx12nmp7Nc3YW4RRiXAi8l0Kww98v/rauSfYyjufJ0v5avEchxM9m4FBl0EAOhR66th8BtIT9+ssf6HoUMRDg==}
     engines: {node: '>=24.18.0 <27'}
 
   '@wildshard/wire@1.6.0':
@@ -1544,7 +1544,7 @@ snapshots:
     dependencies:
       valibot: 1.5.0(typescript@6.0.3)
 
-  '@wildshard/build@0.10.7(@types/node@24.3.1)(@wildshard/engine@0.1.137(@types/three@0.186.0)(@typescript/typescript6@6.0.2)(playwright@1.65.0)(sharp@0.35.5(@types/node@24.3.1))(typescript@6.0.3)(vite@8.3.0(@types/node@24.3.1)(esbuild@0.28.2)))(three@0.186.0)(typescript@6.0.3)':
+  '@wildshard/build@0.10.8(@types/node@24.3.1)(@wildshard/engine@0.1.138(@types/three@0.186.0)(@typescript/typescript6@6.0.2)(playwright@1.65.0)(sharp@0.35.5(@types/node@24.3.1))(typescript@6.0.3)(vite@8.3.0(@types/node@24.3.1)(esbuild@0.28.2)))(three@0.186.0)(typescript@6.0.3)':
     dependencies:
       '@gltf-transform/core': 4.5.0
       '@gltf-transform/extensions': 4.5.0
@@ -1552,10 +1552,10 @@ snapshots:
       '@types/three': 0.186.0
       '@typescript/typescript6': 6.0.2
       '@valibot/to-json-schema': 1.8.0(valibot@1.5.0(typescript@6.0.3))
-      '@wildshard/format': '@wildshard/shard-format@0.109.0(typescript@6.0.3)'
-      '@wildshard/kit': 0.10.7(@wildshard/sdk@0.10.7(@types/node@24.3.1)(@wildshard/engine@0.1.137(@types/three@0.186.0)(@typescript/typescript6@6.0.2)(playwright@1.65.0)(sharp@0.35.5(@types/node@24.3.1))(typescript@6.0.3)(vite@8.3.0(@types/node@24.3.1)(esbuild@0.28.2)))(three@0.186.0)(typescript@6.0.3))(typescript@6.0.3)
-      '@wildshard/sdk': 0.10.7(@types/node@24.3.1)(@wildshard/engine@0.1.137(@types/three@0.186.0)(@typescript/typescript6@6.0.2)(playwright@1.65.0)(sharp@0.35.5(@types/node@24.3.1))(typescript@6.0.3)(vite@8.3.0(@types/node@24.3.1)(esbuild@0.28.2)))(three@0.186.0)(typescript@6.0.3)
-      '@wildshard/upload': 0.10.7(typescript@6.0.3)
+      '@wildshard/format': '@wildshard/shard-format@0.110.0(typescript@6.0.3)'
+      '@wildshard/kit': 0.10.8(@wildshard/sdk@0.10.8(@types/node@24.3.1)(@wildshard/engine@0.1.138(@types/three@0.186.0)(@typescript/typescript6@6.0.2)(playwright@1.65.0)(sharp@0.35.5(@types/node@24.3.1))(typescript@6.0.3)(vite@8.3.0(@types/node@24.3.1)(esbuild@0.28.2)))(three@0.186.0)(typescript@6.0.3))(typescript@6.0.3)
+      '@wildshard/sdk': 0.10.8(@types/node@24.3.1)(@wildshard/engine@0.1.138(@types/three@0.186.0)(@typescript/typescript6@6.0.2)(playwright@1.65.0)(sharp@0.35.5(@types/node@24.3.1))(typescript@6.0.3)(vite@8.3.0(@types/node@24.3.1)(esbuild@0.28.2)))(three@0.186.0)(typescript@6.0.3)
+      '@wildshard/upload': 0.10.8(typescript@6.0.3)
       ajv: 6.15.0
       assemblyscript: 0.28.20
       binaryen: '@pre-bundled/binaryen@132.0.0-patch-1'
@@ -1572,11 +1572,11 @@ snapshots:
       - typescript
       - vite-plus
 
-  '@wildshard/cli@0.10.7(@types/node@24.3.1)(@wildshard/engine@0.1.137(@types/three@0.186.0)(@typescript/typescript6@6.0.2)(playwright@1.65.0)(sharp@0.35.5(@types/node@24.3.1))(typescript@6.0.3)(vite@8.3.0(@types/node@24.3.1)(esbuild@0.28.2)))(three@0.186.0)(typescript@6.0.3)':
+  '@wildshard/cli@0.10.8(@types/node@24.3.1)(@wildshard/engine@0.1.138(@types/three@0.186.0)(@typescript/typescript6@6.0.2)(playwright@1.65.0)(sharp@0.35.5(@types/node@24.3.1))(typescript@6.0.3)(vite@8.3.0(@types/node@24.3.1)(esbuild@0.28.2)))(three@0.186.0)(typescript@6.0.3)':
     dependencies:
-      '@wildshard/build': 0.10.7(@types/node@24.3.1)(@wildshard/engine@0.1.137(@types/three@0.186.0)(@typescript/typescript6@6.0.2)(playwright@1.65.0)(sharp@0.35.5(@types/node@24.3.1))(typescript@6.0.3)(vite@8.3.0(@types/node@24.3.1)(esbuild@0.28.2)))(three@0.186.0)(typescript@6.0.3)
-      '@wildshard/dev': 0.10.7(@types/node@24.3.1)(three@0.186.0)(typescript@6.0.3)
-      '@wildshard/upload': 0.10.7(typescript@6.0.3)
+      '@wildshard/build': 0.10.8(@types/node@24.3.1)(@wildshard/engine@0.1.138(@types/three@0.186.0)(@typescript/typescript6@6.0.2)(playwright@1.65.0)(sharp@0.35.5(@types/node@24.3.1))(typescript@6.0.3)(vite@8.3.0(@types/node@24.3.1)(esbuild@0.28.2)))(three@0.186.0)(typescript@6.0.3)
+      '@wildshard/dev': 0.10.8(@types/node@24.3.1)(three@0.186.0)(typescript@6.0.3)
+      '@wildshard/upload': 0.10.8(typescript@6.0.3)
     transitivePeerDependencies:
       - '@types/node'
       - '@vitejs/devtools'
@@ -1600,7 +1600,7 @@ snapshots:
       - vite-plus
       - yaml
 
-  '@wildshard/dev@0.10.7(@types/node@24.3.1)(three@0.186.0)(typescript@6.0.3)':
+  '@wildshard/dev@0.10.8(@types/node@24.3.1)(three@0.186.0)(typescript@6.0.3)':
     dependencies:
       '@dimforge/rapier3d-simd': 0.21.0
       '@electric-sql/pglite': 0.5.15
@@ -1619,12 +1619,12 @@ snapshots:
       '@loaders.gl/textures': 4.5.3(@loaders.gl/core@4.5.3)
       '@types/three': 0.186.0
       '@typescript/typescript6': 6.0.2
-      '@wildshard/build': 0.10.7(@types/node@24.3.1)(@wildshard/engine@0.1.137(@types/three@0.186.0)(@typescript/typescript6@6.0.2)(playwright@1.65.0)(sharp@0.35.5(@types/node@24.3.1))(typescript@6.0.3)(vite@8.3.0(@types/node@24.3.1)(esbuild@0.28.2)))(three@0.186.0)(typescript@6.0.3)
-      '@wildshard/engine': 0.1.137(@types/three@0.186.0)(@typescript/typescript6@6.0.2)(playwright@1.65.0)(sharp@0.35.5(@types/node@24.3.1))(typescript@6.0.3)(vite@8.3.0(@types/node@24.3.1)(esbuild@0.28.2))
-      '@wildshard/format': '@wildshard/shard-format@0.109.0(typescript@6.0.3)'
-      '@wildshard/kit': 0.10.7(@wildshard/sdk@0.10.7(@types/node@24.3.1)(@wildshard/engine@0.1.137(@types/three@0.186.0)(@typescript/typescript6@6.0.2)(playwright@1.65.0)(sharp@0.35.5(@types/node@24.3.1))(typescript@6.0.3)(vite@8.3.0(@types/node@24.3.1)(esbuild@0.28.2)))(three@0.186.0)(typescript@6.0.3))(typescript@6.0.3)
-      '@wildshard/sdk': 0.10.7(@types/node@24.3.1)(@wildshard/engine@0.1.137(@types/three@0.186.0)(@typescript/typescript6@6.0.2)(playwright@1.65.0)(sharp@0.35.5(@types/node@24.3.1))(typescript@6.0.3)(vite@8.3.0(@types/node@24.3.1)(esbuild@0.28.2)))(three@0.186.0)(typescript@6.0.3)
-      '@wildshard/upload': 0.10.7(typescript@6.0.3)
+      '@wildshard/build': 0.10.8(@types/node@24.3.1)(@wildshard/engine@0.1.138(@types/three@0.186.0)(@typescript/typescript6@6.0.2)(playwright@1.65.0)(sharp@0.35.5(@types/node@24.3.1))(typescript@6.0.3)(vite@8.3.0(@types/node@24.3.1)(esbuild@0.28.2)))(three@0.186.0)(typescript@6.0.3)
+      '@wildshard/engine': 0.1.138(@types/three@0.186.0)(@typescript/typescript6@6.0.2)(playwright@1.65.0)(sharp@0.35.5(@types/node@24.3.1))(typescript@6.0.3)(vite@8.3.0(@types/node@24.3.1)(esbuild@0.28.2))
+      '@wildshard/format': '@wildshard/shard-format@0.110.0(typescript@6.0.3)'
+      '@wildshard/kit': 0.10.8(@wildshard/sdk@0.10.8(@types/node@24.3.1)(@wildshard/engine@0.1.138(@types/three@0.186.0)(@typescript/typescript6@6.0.2)(playwright@1.65.0)(sharp@0.35.5(@types/node@24.3.1))(typescript@6.0.3)(vite@8.3.0(@types/node@24.3.1)(esbuild@0.28.2)))(three@0.186.0)(typescript@6.0.3))(typescript@6.0.3)
+      '@wildshard/sdk': 0.10.8(@types/node@24.3.1)(@wildshard/engine@0.1.138(@types/three@0.186.0)(@typescript/typescript6@6.0.2)(playwright@1.65.0)(sharp@0.35.5(@types/node@24.3.1))(typescript@6.0.3)(vite@8.3.0(@types/node@24.3.1)(esbuild@0.28.2)))(three@0.186.0)(typescript@6.0.3)
+      '@wildshard/upload': 0.10.8(typescript@6.0.3)
       esbuild: 0.28.2
       fflate: 0.8.3
       happy-dom: 21.0.4
@@ -1659,7 +1659,7 @@ snapshots:
       - vite-plus
       - yaml
 
-  '@wildshard/engine@0.1.137(@types/three@0.186.0)(@typescript/typescript6@6.0.2)(playwright@1.65.0)(sharp@0.35.5(@types/node@24.3.1))(typescript@6.0.3)(vite@8.3.0(@types/node@24.3.1)(esbuild@0.28.2))':
+  '@wildshard/engine@0.1.138(@types/three@0.186.0)(@typescript/typescript6@6.0.2)(playwright@1.65.0)(sharp@0.35.5(@types/node@24.3.1))(typescript@6.0.3)(vite@8.3.0(@types/node@24.3.1)(esbuild@0.28.2))':
     dependencies:
       '@dimforge/rapier3d-simd': 0.21.0
       '@hono/node-server': 2.1.8(hono@4.13.19)
@@ -1693,17 +1693,17 @@ snapshots:
       - typescript
       - utf-8-validate
 
-  '@wildshard/kit@0.10.7(@wildshard/sdk@0.10.7(@types/node@24.3.1)(@wildshard/engine@0.1.137(@types/three@0.186.0)(@typescript/typescript6@6.0.2)(playwright@1.65.0)(sharp@0.35.5(@types/node@24.3.1))(typescript@6.0.3)(vite@8.3.0(@types/node@24.3.1)(esbuild@0.28.2)))(three@0.186.0)(typescript@6.0.3))(typescript@6.0.3)':
+  '@wildshard/kit@0.10.8(@wildshard/sdk@0.10.8(@types/node@24.3.1)(@wildshard/engine@0.1.138(@types/three@0.186.0)(@typescript/typescript6@6.0.2)(playwright@1.65.0)(sharp@0.35.5(@types/node@24.3.1))(typescript@6.0.3)(vite@8.3.0(@types/node@24.3.1)(esbuild@0.28.2)))(three@0.186.0)(typescript@6.0.3))(typescript@6.0.3)':
     dependencies:
       '@types/three': 0.186.0
-      '@wildshard/sdk': 0.10.7(@types/node@24.3.1)(@wildshard/engine@0.1.137(@types/three@0.186.0)(@typescript/typescript6@6.0.2)(playwright@1.65.0)(sharp@0.35.5(@types/node@24.3.1))(typescript@6.0.3)(vite@8.3.0(@types/node@24.3.1)(esbuild@0.28.2)))(three@0.186.0)(typescript@6.0.3)
-      '@wildshard/shard-format': 0.109.0(typescript@6.0.3)
+      '@wildshard/sdk': 0.10.8(@types/node@24.3.1)(@wildshard/engine@0.1.138(@types/three@0.186.0)(@typescript/typescript6@6.0.2)(playwright@1.65.0)(sharp@0.35.5(@types/node@24.3.1))(typescript@6.0.3)(vite@8.3.0(@types/node@24.3.1)(esbuild@0.28.2)))(three@0.186.0)(typescript@6.0.3)
+      '@wildshard/shard-format': 0.110.0(typescript@6.0.3)
       three: 0.186.0
       valibot: 1.5.0(typescript@6.0.3)
     transitivePeerDependencies:
       - typescript
 
-  '@wildshard/sdk@0.10.7(@types/node@24.3.1)(@wildshard/engine@0.1.137(@types/three@0.186.0)(@typescript/typescript6@6.0.2)(playwright@1.65.0)(sharp@0.35.5(@types/node@24.3.1))(typescript@6.0.3)(vite@8.3.0(@types/node@24.3.1)(esbuild@0.28.2)))(three@0.186.0)(typescript@6.0.3)':
+  '@wildshard/sdk@0.10.8(@types/node@24.3.1)(@wildshard/engine@0.1.138(@types/three@0.186.0)(@typescript/typescript6@6.0.2)(playwright@1.65.0)(sharp@0.35.5(@types/node@24.3.1))(typescript@6.0.3)(vite@8.3.0(@types/node@24.3.1)(esbuild@0.28.2)))(three@0.186.0)(typescript@6.0.3)':
     dependencies:
       '@gltf-transform/core': 4.5.0
       '@gltf-transform/extensions': 4.5.0
@@ -1711,9 +1711,9 @@ snapshots:
       '@types/three': 0.186.0
       '@typescript/typescript6': 6.0.2
       '@valibot/to-json-schema': 1.8.0(valibot@1.5.0(typescript@6.0.3))
-      '@wildshard/format': '@wildshard/shard-format@0.109.0(typescript@6.0.3)'
-      '@wildshard/kit': 0.10.7(@wildshard/sdk@0.10.7(@types/node@24.3.1)(@wildshard/engine@0.1.137(@types/three@0.186.0)(@typescript/typescript6@6.0.2)(playwright@1.65.0)(sharp@0.35.5(@types/node@24.3.1))(typescript@6.0.3)(vite@8.3.0(@types/node@24.3.1)(esbuild@0.28.2)))(three@0.186.0)(typescript@6.0.3))(typescript@6.0.3)
-      '@wildshard/upload': 0.10.7(typescript@6.0.3)
+      '@wildshard/format': '@wildshard/shard-format@0.110.0(typescript@6.0.3)'
+      '@wildshard/kit': 0.10.8(@wildshard/sdk@0.10.8(@types/node@24.3.1)(@wildshard/engine@0.1.138(@types/three@0.186.0)(@typescript/typescript6@6.0.2)(playwright@1.65.0)(sharp@0.35.5(@types/node@24.3.1))(typescript@6.0.3)(vite@8.3.0(@types/node@24.3.1)(esbuild@0.28.2)))(three@0.186.0)(typescript@6.0.3))(typescript@6.0.3)
+      '@wildshard/upload': 0.10.8(typescript@6.0.3)
       ajv: 6.15.0
       assemblyscript: 0.28.20
       binaryen: '@pre-bundled/binaryen@132.0.0-patch-1'
@@ -1726,14 +1726,14 @@ snapshots:
       three: 0.186.0
       valibot: 1.5.0(typescript@6.0.3)
     optionalDependencies:
-      '@wildshard/engine': 0.1.137(@types/three@0.186.0)(@typescript/typescript6@6.0.2)(playwright@1.65.0)(sharp@0.35.5(@types/node@24.3.1))(typescript@6.0.3)(vite@8.3.0(@types/node@24.3.1)(esbuild@0.28.2))
+      '@wildshard/engine': 0.1.138(@types/three@0.186.0)(@typescript/typescript6@6.0.2)(playwright@1.65.0)(sharp@0.35.5(@types/node@24.3.1))(typescript@6.0.3)(vite@8.3.0(@types/node@24.3.1)(esbuild@0.28.2))
     transitivePeerDependencies:
       - '@types/node'
       - oxlint-tsgolint
       - typescript
       - vite-plus
 
-  '@wildshard/shard-format@0.109.0(typescript@6.0.3)':
+  '@wildshard/shard-format@0.110.0(typescript@6.0.3)':
     dependencies:
       '@valibot/to-json-schema': 1.8.0(valibot@1.5.0(typescript@6.0.3))
       meshoptimizer: 1.2.0
@@ -1741,9 +1741,9 @@ snapshots:
     transitivePeerDependencies:
       - typescript
 
-  '@wildshard/upload@0.10.7(typescript@6.0.3)':
+  '@wildshard/upload@0.10.8(typescript@6.0.3)':
     dependencies:
-      '@wildshard/format': '@wildshard/shard-format@0.109.0(typescript@6.0.3)'
+      '@wildshard/format': '@wildshard/shard-format@0.110.0(typescript@6.0.3)'
       valibot: 1.5.0(typescript@6.0.3)
     transitivePeerDependencies:
       - typescript
