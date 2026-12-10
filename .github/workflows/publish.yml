@@ -437,7 +437,20 @@ jobs:
           if git diff --cached --quiet; then
             echo "published.json already records $SLUG rev $REVISION"
           else
-            git commit -m "chore(publish): $SLUG $VERSION r$REVISION on $CHANNEL" -m "SHARD-COMPAT CP13: recorded by publish.yml run $GITHUB_RUN_ID."
-            git push origin HEAD || { git pull --rebase origin HEAD && git push origin HEAD; }
+            subject="chore(publish): $SLUG $VERSION r$REVISION on $CHANNEL" body="SHARD-COMPAT CP13: recorded by publish.yml run $GITHUB_RUN_ID."
+            git commit -m "$subject" -m "$body"
+            # 17 open plots recorded at once (2026-12-10) and one rebase lost the race three times: retry from the
+            # branch's new tip, writing the row again there, until the push lands.
+            branch=$(git rev-parse --abbrev-ref HEAD)
+            for attempt in 1 2 3 4 5 6; do
+              git push origin HEAD && break
+              [ "$attempt" != 6 ] || exit 1
+              sleep $((attempt * 2 + RANDOM % 5))
+              git fetch -q origin "$branch" && git reset -q --hard FETCH_HEAD
+              node src/scripts/.kit/publish-shard.mjs record "$SLUG" "$VERSION" "$REVISION" "$HASH" "$CHANNEL" "$BUILT" >/dev/null
+              git add published.json
+              if git diff --cached --quiet; then echo "published.json already records $SLUG rev $REVISION"; break; fi
+              git commit -m "$subject" -m "$body"
+            done
           fi
           echo "$SLUG $VERSION: tag $tag, published.json on main" >> "$GITHUB_STEP_SUMMARY"
