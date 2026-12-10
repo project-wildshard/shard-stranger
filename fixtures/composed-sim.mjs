@@ -9,7 +9,7 @@ import { pathToFileURL } from 'node:url';
 const [sdk, engine, built] = process.argv.slice(2, 5).map(path => resolve(path));
 const at = (base, file) => import(pathToFileURL(resolve(base, file)).href);
 const { validateOutputProduct } = await at(sdk, 'packages/sdk/src/sharddev/outputProduct.ts');
-const { createShardfileSim } = await at(engine, 'src/server/game/plugin/simulation.ts');
+const { createShardfileSim } = await at(engine, 'src/server/game/shard/simulation.ts');
 const { loadRapier } = await at(engine, 'src/shared/engine/physics/rapier.ts');
 
 const { shard, assets, sections } = validateOutputProduct(built);

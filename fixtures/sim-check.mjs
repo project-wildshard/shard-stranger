@@ -7,7 +7,7 @@ const fixture = process.argv[5];
 const move = `fixture.${fixture}.${fixture === 'rabbit' ? 'bite' : 'dive'}`;
 const moduleAt = (root, file) => import(pathToFileURL(resolve(root, file)).href);
 const { validateOutputProduct } = await moduleAt(sdk, 'packages/sdk/src/sharddev/outputProduct.ts');
-const { createShardfileSim } = await moduleAt(engine, 'src/server/game/plugin/simulation.ts');
+const { createShardfileSim } = await moduleAt(engine, 'src/server/game/shard/simulation.ts');
 const { loadRapier } = await moduleAt(engine, 'src/shared/engine/physics/rapier.ts');
 const { shard, assets, sections } = validateOutputProduct(output);
 const rapier = await loadRapier(readFileSync(resolve(engine, 'public/assets/physics/rapier.wasm')));
