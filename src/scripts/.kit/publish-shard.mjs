@@ -220,6 +220,18 @@ export function cookStep({ status, row, hash, uploadId }) {
 }
 
 /**
+ * A shard with no grid cell (GUIDE "The grid": an unplaced first upload) has no catalogue.json row, so the cook wait
+ * never saw its revision (script-demo r4, publish 48482086063). Its own entry, GET /api/catalogue/shards/<slug>, names
+ * staging's raw hash and the live and preview revisions: the row staging would list, or undefined.
+ */
+export function entryRow(entry) {
+  const hash = entry?.channels?.staging?.raw;
+  if (typeof hash !== 'string') return undefined;
+  const named = [entry.live, entry.preview].find((side) => side?.hash === hash);
+  return named ? { slug: entry.slug, hash, revision: named.revision } : undefined;
+}
+
+/**
  * QA-11-23-b row 48 (J505): the cook wait's end with no verdict. Driftwood's run 45384751206 ended red on a stalled
  * upload and Pine's cook (45 to 52 minutes) once outran its job, leaving a pin by hand. With `handoff` (the publish's
  * cook job, and publish-cook.yml below its last hop) the wait is not a failure: the job ends green, names the hand-off,
@@ -481,7 +493,9 @@ async function cook(slug, channel, hash, uploadId) {
     try {
       const status = uploadId ? (await getJson(`${API}/api/shardfiles/uploads/${encodeURIComponent(uploadId)}/status`)).status : undefined;
       const document = status === undefined || status === 'live' ? await getJson(`${API}/api/catalogue.json?channel=staging`) : undefined;
-      step = cookStep({ status, row: document?.shards?.find((row) => row.slug === slug), hash, uploadId });
+      let row = document?.shards?.find((entry) => entry.slug === slug);
+      if (document && !row) row = entryRow(await getJson(`${API}/api/catalogue/shards/${encodeURIComponent(slug)}`).catch(() => undefined));
+      step = cookStep({ status, row, hash, uploadId });
     } catch (error) {
       step = { wait: `the API: ${error.message}` };
     }
