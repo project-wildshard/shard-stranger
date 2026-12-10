@@ -1425,7 +1425,9 @@ prepare again ("Uploading", steps 3 and 4).
 #### hero-unchanged
 
 Upload only: this new version's hero is the same as the previous version's (a new version needs a new hero).
-Capture a new hero, build, prepare and upload again. A curated hero (`"curated": true`) is never refused here.
+Capture a new hero, build, prepare and upload again. A curated hero (`"curated": true`) is never refused here. A
+hand-written shard file has no capture: its hero is the pack's `ui/images/hero-*` images and the card that names them,
+so write new ones with whatever writes the pack (shard-stranger's `fixtures.mjs compose ... "edition N"`).
 
 #### hero-missing
 
