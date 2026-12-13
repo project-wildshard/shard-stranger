@@ -13,11 +13,11 @@
     "dev": "wildshard watch .",
     "build": "wildshard build .",
     "typecheck": "node src/scripts/.kit/typecheck.mjs && npr tsc -p test/tsconfig.json",
-    "lint": "node src/scripts/.kit/bin-tools.mjs -c .oxlintrc.author.json --deny-warnings --no-error-on-unmatched-pattern src",
+    "lint": "GOMAXPROCS=${GOMAXPROCS:-4} node src/scripts/.kit/bin-tools.mjs --threads=4 -c .oxlintrc.author.json --deny-warnings --no-error-on-unmatched-pattern src",
     "format:check": "npr oxfmt --check src",
-    "fix": "node src/scripts/.kit/bin-tools.mjs -c .oxlintrc.author.json src --fix && npr oxfmt --no-error-on-unmatched-pattern src",
+    "fix": "GOMAXPROCS=${GOMAXPROCS:-4} node src/scripts/.kit/bin-tools.mjs --threads=4 -c .oxlintrc.author.json src --fix && npr oxfmt --no-error-on-unmatched-pattern src",
     "format": "npr oxfmt --no-error-on-unmatched-pattern src",
-    "test": "node --test 'test/*.test.mjs' && pnpm test:kit",
+    "test": "node --test --test-concurrency=${TEST_CONCURRENCY:-4} 'test/*.test.mjs' && pnpm test:kit",
     "check:asks": "node src/scripts/.kit/asks.mjs check",
     "check:agents": "node .githooks/agents-md.mjs lint",
     "check:parity": "node src/scripts/.kit/agent-parity.mjs --strict",
@@ -28,7 +28,7 @@
     "check:shard": "wildshard check .",
     "check:bin-pins": "node src/scripts/.kit/bin-pins.mjs",
     "build:shards": "wildshard check . out/proof-stranger",
-    "test:kit": "node --test 'src/test/.kit/*.test.mjs' '.githooks/*.test.mjs' '.agents/hooks/test/*.test.mjs'"
+    "test:kit": "node --test --test-concurrency=${TEST_CONCURRENCY:-4} 'src/test/.kit/*.test.mjs' '.githooks/*.test.mjs' '.agents/hooks/test/*.test.mjs'"
   },
   "dependencies": {
     "@types/three": "0.186.0",
